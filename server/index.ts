@@ -30,7 +30,7 @@ Deno.serve(async () => {
     const row = await db("score_log?on_conflict=ts", "POST", { ts: iso(slot), at: iso(now), price: q.price, off, l: q.long, s: q.short, side, sig, items: q.items, open, warn: q.warn, rules: RULES }, "resolution=ignore-duplicates,return=representation");
     if (!row.length) return Response.json({ skip: true });
     // открытые сделки: сначала закрываем, потом решаем, можно ли открыть новую
-    const live = await db("vtrade?done=is.false&order=ts");
+    const live = await db("vtrade?done=is.false&sys=eq.score&order=ts");
     let busy = false;
     for (const t of live) {
       const m1 = await candles("1m", Math.min(1440, Math.ceil((now - Date.parse(t.ts)) / 6e4) + 2)), res = walk(t, m1.slice(0, -1));

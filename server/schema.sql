@@ -30,3 +30,27 @@ on conflict (id) do update set updated_at = excluded.updated_at, body = excluded
 $$;
 revoke execute on function public.score_refresh() from public, anon, authenticated;
 grant execute on function public.score_refresh() to service_role;
+-- системы 2 и 3 (миграция systems_2_3)
+alter table public.vtrade add column sys text not null default 'score', alter column l drop not null, alter column s drop not null, alter column items drop not null, alter column texts drop not null;
+create unique index vtrade_sys_ts on public.vtrade (sys, ts);
+comment on column public.vtrade.sys is 'score: вход от 7 баллов; samples: вход по образцам; h4m15: снятие H4, слом и FVG M15. У samples и h4m15 исход в res.main, off это поправка к шкале спота';
+create table public.systems_stats (id int primary key check (id = 1), updated_at timestamptz not null, body jsonb not null);
+alter table public.systems_stats enable row level security;
+revoke all on public.systems_stats from anon, authenticated;
+grant select on public.systems_stats to anon;
+create policy "terminal reads systems stats" on public.systems_stats for select to anon using (true);
+create function public.systems_refresh() returns void language sql security definer set search_path = '' as $$
+with cur as (select rules || '/t2' rules from public.score_log order by ts desc limit 1),
+t as (select v.*, case when v.sys = 'score' then v.res->'3_24h' else v.res->'main' end x from public.vtrade v
+  where (v.sys = 'score' and v.rules = (select rules from cur)) or (v.sys = 'samples' and v.rules = 'samples-1') or (v.sys = 'h4m15' and v.rules = 'h4m15-1')),
+c as (select sys, (x->>'r')::float8 r, row_number() over (partition by sys order by (x->>'t')::timestamptz, id) i from t where x is not null),
+q as (select c.*, sum(r) over (partition by sys order by i) cum from c),
+p as (select q.*, greatest(0, max(cum) over (partition by sys order by i)) pk from q),
+k as (select sys, count(*) n, count(*) filter (where r > 0) w, avg(r) a, sum(r) r, max(pk - cum) dd, 10000*exp(sum(ln(greatest(0.5, 1 + 0.01*r)))) bal from p group by sys)
+insert into public.systems_stats select 1, now(), jsonb_build_object(
+ 'totals', (select jsonb_object_agg(s.v, jsonb_build_object('n', coalesce(k.n,0), 'w', coalesce(k.w,0), 'a', k.a, 'r', coalesce(k.r,0), 'dd', coalesce(k.dd,0), 'bal', coalesce(k.bal,10000))) from (values ('score'),('samples'),('h4m15')) s(v) left join k on k.sys = s.v),
+ 'trades', (select coalesce(jsonb_agg(to_jsonb(q) order by q.ts desc), '[]') from (select sys, ts, side, entry, stop, risk, off, x res from (select t.*, row_number() over (partition by sys order by ts desc) z from t where sys <> 'score') t where z <= 30) q))
+on conflict (id) do update set updated_at = excluded.updated_at, body = excluded.body;
+$$;
+revoke execute on function public.systems_refresh() from public, anon, authenticated;
+grant execute on function public.systems_refresh() to service_role;
