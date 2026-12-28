@@ -66,6 +66,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th{font-weight:500;colo
 <p><b>Режим.</b> Прямота хода: чистый ход за 48 свечей делится на весь пройденный путь. От 0,5: тренд. До 0,3 и не меньше двух касаний каждой границы: боковик. Остальное: переход. Состояние должно держаться 2 свечи.</p>
 <p class="m">Время киевское. Объёмы: Eurex, задержка 15 минут, для личного некоммерческого использования. Это аналитика, а не торговая рекомендация.</p></section>
 </div>
+<p id="ver" class="m" style="padding:0 16px 16px;font-size:12px"></p>
 <script>
 "use strict";
 const $=s=>document.querySelector(s),NF={};
@@ -449,7 +450,7 @@ function draw(){const a=S.c[tf],W=cv.clientWidth,Hh=cv.clientHeight,d=devicePixe
   if(cross){const k=Math.max(0,Math.min(n-1,Math.floor(cross.x/cw))),c=vis[k];X.strokeStyle=C.cr;X.setLineDash([5,4]);X.lineWidth=1;X.beginPath();X.moveTo(xx(i0+k),0);X.lineTo(xx(i0+k),Hh-20);if(cross.y<PH){X.moveTo(0,cross.y);X.lineTo(PW,cross.y)}X.stroke();X.setLineDash([]);
     X.textAlign="center";const tag=(x,yy,w,t)=>{X.fillStyle=C.xb;X.beginPath();X.roundRect(x-w/2,yy-9,w,18,4);X.fill();X.fillStyle="#fff";X.fillText(t,x,yy)};if(cross.y<PH)tag(PW+R/2,Math.max(9,cross.y),R-6,PX(hi-(cross.y-8)/(PH-16)*(hi-lo)));tag(Math.max(48,Math.min(PW-48,xx(i0+k))),Hh-9,96,MS[tf]>=864e5?T2.format(c.t):T2.format(c.t)+" "+T1.format(c.t));
     $("#hint").textContent=`${T2.format(c.t)} ${T1.format(c.t)} · откр. ${PX(c.o)} · макс. ${PX(c.h)} · мин. ${PX(c.l)} · закр. ${PX(c.c)} ${c.b==null?" · объём ещё не пришёл":` · объём ${f(c.v,0)} · дельта ${f(2*c.b-c.v,0)}`}`}
-  else if(!DET)$("#hint").textContent="Стрелка: вход по правилам, ×2 значит, что совпали два. Пустая стрелка ждёт подтверждения биржи. Синяя полоса: вчерашняя зона объёма, фиолетовая: больше всего объёма за сутки. Розовая чёрточка: цена часа, где торговали больше всего. Снизу сессии. Остальное под кнопкой «Подробно».";else $("#hint").textContent="Жёлтый круг: тень сняла свинг, закрытие вернулось. Стрелка: вход по правилу, пустая до подтверждения биржи. У полки указаны объём в контрактах FDAX и рейтинг. График двигается и масштабируется, ось цены справа тянется вверх и вниз, двойной клик возвращает вид.";X.textAlign="left"}
+  else if(!DET&&MS[tf]>36e5)$("#hint").textContent="Сессии, часовой объём, вчерашняя зона и стрелки видны на 5м, 15м и 1ч.";else if(!DET)$("#hint").textContent="Стрелка: вход по правилам, ×2 значит, что совпали два. Пустая стрелка ждёт подтверждения биржи. Синяя полоса: вчерашняя зона объёма, фиолетовая: больше всего объёма за сутки. Розовая чёрточка: цена часа, где торговали больше всего. Снизу сессии. Остальное под кнопкой «Подробно».";else $("#hint").textContent="Жёлтый круг: тень сняла свинг, закрытие вернулось. Стрелка: вход по правилу, пустая до подтверждения биржи. У полки указаны объём в контрактах FDAX и рейтинг. График двигается и масштабируется, ось цены справа тянется вверх и вниз, двойной клик возвращает вид.";X.textAlign="left"}
 function regime(){const a=S.c[tf];if(!a||a.length<51)return null;const one=e=>{const z=a.slice(e-49,e);let path=0;for(let i=1;i<49;i++)path+=Math.abs(z[i].c-z[i-1].c);const net=z[48].c-z[0].c,er=path?Math.abs(net)/path:0,w=z.slice(1),h=Math.max(...w.map(x=>x.h)),l=Math.min(...w.map(x=>x.l)),k=(h-l)*.2;
     let up=0,dn=0,q=0;for(const x of w){if(x.h>=h-k&&q!==1){up++;q=1}else if(x.l<=l+k&&q!==-1){dn++;q=-1}else if(x.h<h-k*2&&x.l>l+k*2)q=0}
     return{er,h,l,up,dn,s:er>=.5?(net>0?"u":"d"):er<=.3&&up>1&&dn>1?"b":"p"}};
@@ -619,4 +620,9 @@ cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0};cv.onpoin
 const zoom=k=>{view.n=Math.round(Math.max(25,Math.min(400,view.n*k)));draw()};cv.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.89)},{passive:false});
 offTick();tools();loadF().then(()=>{sock();seed()});loadK(true);
 setInterval(()=>{scanWalls();reanalyse();ui();draw()},1000);setInterval(()=>{loadK();loadF()},6e4);setInterval(()=>loadK(true),36e5);loadN();setInterval(loadN,3e5);loadC();setInterval(loadC,12e4);addEventListener("resize",()=>draw());
+
+/* ---------- новая версия открывается сама ---------- */
+const VER="28.12-4";$("#ver").textContent="Версия "+VER;
+async function fresh(){if(!location.protocol.startsWith("http"))return;try{const r=await fetch("version.txt?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[\w.-]{1,20}$/.test(v)||v===VER||new URLSearchParams(location.search).get("v")===v)return;location.replace(location.pathname+"?v="+v)}catch{}}
+fresh();setInterval(fresh,12e4);document.addEventListener("visibilitychange",()=>{document.hidden||fresh()});addEventListener("pageshow",e=>{e.persisted&&fresh()});
 </script></body></html>
