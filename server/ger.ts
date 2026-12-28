@@ -58,7 +58,11 @@ async function minute(t: number): Promise<Any[] | null | false> {
   return o.sort((a, c) => a.t < c.t ? -1 : a.t > c.t ? 1 : 0);
 }
 async function volumes(st: Any, now: number) {
-  if (st.ver !== 2) { st.ver = 2; st.volT = 0; st.tick = {}; } // 28.12.2026: перечитать день без блоков и со свечами
+  if (st.ver !== 3) { // 28.12.2026: день посчитан заранее тем же кодом, без блоков и со свечами
+    const a = await get("https://raw.githubusercontent.com/myp4ukk/zoloto/main/data/ger-vol-20261228.json");
+    for (let i = 0; i < a.rows.length; i += 200) await db("ger_vol?on_conflict=t", "POST", a.rows.slice(i, i + 200), "resolution=merge-duplicates,return=minimal");
+    st.ver = 3; st.volT = a.volT; st.tick = {};
+  }
   let t = st.volT ? st.volT + M : Date.parse("2026-12-28T00:00:00Z"); const T: number[] = [];
   while (T.length < FILES && t < now - 15 * M) { T.push(t); t += M; }
   // по одному файлу: на параллельные запросы Eurex отвечает 429. Не успели за 35 секунд, остальное возьмёт следующий запуск
