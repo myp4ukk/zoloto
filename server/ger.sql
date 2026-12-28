@@ -34,3 +34,4 @@ alter table public.news_ger40 enable row level security;
 revoke all on public.news_ger40 from anon, authenticated;
 grant select on public.news_ger40 to anon;
 create policy "terminal reads ger40 news" on public.news_ger40 for select to anon using (true);
+-- ger_flow(): объём по ценам и крупные сделки за последние торговые сутки, код в миграции ger_flow

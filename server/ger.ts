@@ -46,9 +46,10 @@ async function prices(st: Any, now: number) {
   st.px = f(r.c); st.pxT = r.t;
   return rows.length;
 }
-async function minute(t: number): Promise<Any[] | null> {
+async function minute(t: number): Promise<Any[] | null | false> {
   const r = await fetch(X + iso(t).slice(0, 16).replace(":", "_") + ".json.gz", { signal: AbortSignal.timeout(9000) });
   if (r.status === 404) { await r.body?.cancel(); return null; }
+  if (r.status === 429) { await r.body?.cancel(); return false; }
   if (!r.ok) throw new Error("Eurex HTTP " + r.status);
   const b = new Uint8Array(await r.arrayBuffer());
   const s = b[0] === 31 && b[1] === 139 ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(b), o: Any[] = [];
@@ -58,9 +59,10 @@ async function minute(t: number): Promise<Any[] | null> {
 async function volumes(st: Any, now: number) {
   let t = st.volT ? st.volT + M : Date.parse("2026-12-28T00:00:00Z"); const T: number[] = [];
   while (T.length < FILES && t < now - 15 * M) { T.push(t); t += M; }
-  const got: Any[] = []; for (let i = 0; i < T.length; i += 9) got.push(...await Promise.all(T.slice(i, i + 9).map(minute)));
+  // по одному файлу: на параллельные запросы Eurex отвечает 429. Не успели за 35 секунд, остальное возьмёт следующий запуск
+  const got: Any[] = [], t0 = Date.now(); for (const x of T) { if (Date.now() - t0 > 35e3) break; const a = await minute(x).catch((e) => { if (!got.length) throw e; return false as const; }); if (a === false) break; got.push(a); }
   const rows: Any[] = [], last: Any = st.tick || {};
-  for (let k = 0; k < T.length; k++) {
+  for (let k = 0; k < got.length; k++) {
     const a = got[k];
     // свежий файл ещё не выложен: подождём его, старый пропускаем (ночью их нет)
     if (!a) { if (now - T[k] < 25 * M) break; st.volT = T[k]; continue; }
