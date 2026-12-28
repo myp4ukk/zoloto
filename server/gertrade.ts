@@ -2,8 +2,9 @@
 // Два правила по ценам фьючерса DAX с Eurex (задержка 15 минут): ex берёт первый сигнал дня, exw ждёт весь час первый сигнал,
 // прошедший отбор. Третье правило amd: часовая АМД, вход в 11:00, тейк 1 к 3, те же цены биржи.
 // Четвёртое vz: пробой вчерашней зоны объёма с 10:00 до 11:00, тейк 1 к 2 (vz2: вторая сделка дня, в другую сторону). Справочно live: первый сигнал по живой цене терминала.
+// Пятое z24: зона объёма за 24 часа, FVG M15 и вход лимитом на его тесте, 10:00–22:00, тейк 1 к 2. Подсказки до входа считаются по живой цене и лежат в ger_sig24.
 // Запуск раз в минуту. Правило в gerrule.js, минутные цены пишет ger.ts. Сделка записывается один раз и больше не меняется.
-import { AMD, finish, trade, tradeAmd, tradesZone, tradeWait, zoneOf } from "./gerrule.js";
+import { AMD, finish, trade, trade24, tradeAmd, tradesZone, tradeWait, zoneOf, zones24 } from "./gerrule.js";
 import { exBars } from "./gerex.js";
 const U = Deno.env.get("SUPABASE_URL")! + "/rest/v1/", KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, M = 6e4;
 const START = Date.parse("2026-12-28T14:00:00Z"); // более ранние дни в счёт не идут
@@ -38,8 +39,68 @@ async function onExchange(m: number, up: boolean, price: number, now: number): P
   if (d.length < 8 || !z.length) return null;
   const b = med(d), e = up ? Math.max(...z.map((x: Any) => x.h)) - b : Math.min(...z.map((x: Any) => x.l)) - b; return up ? e >= price - TOL : e <= price + TOL;
 }
-Deno.serve(async () => {
+// цены для пятого правила: старое держится в памяти, докачиваются последние минуты
+const mem: Record<string, { from: number; a: number[][] }> = {};
+async function fresh(fn: string, from: number): Promise<number[][]> {
+  let c = mem[fn]; if (!c || c.from !== from) c = mem[fn] = { from, a: [] };
+  const since = c.a.length ? Math.max(from, c.a[c.a.length - 1][0] * 1e3 - 45 * M) : from, n = (await db("rpc/" + fn, "POST", { since: iso(since) })) as number[][];
+  if (n.length) c.a = [...c.a.filter((x) => x[0] < n[0][0]), ...n]; return c.a;
+}
+const wide = (t: number) => t < H1 ? 60 : t < H5 ? 5 : 1, DAYS = (d: number) => new Date(d * 864e5).toISOString().slice(0, 10);
+const last = (z: Any[], t: number) => z.filter((x) => x.m <= t).pop() || null;
+// зона, пробой, заявка и исход. rep: разовый пересчёт дня до запуска счёта, для примера на сайте
+async function rule24(d: number, nm: number, now: number, out: Any, rep = false) {
+  const D = d * 1440, T = nm - D, day = DAYS(d), X = (await db(`ger_xetra?select=day,h,n&day=lt.${day}&day=gte.${DAYS(d - 16)}&n=gte.36&order=day`)) as Any[]; if (!X.length) return;
+  const H: Any = {}; for (const x of X) H[Date.parse(x.day) / 864e5] = x.h; const p = Date.parse(X[X.length - 1].day) / 864e5, from = utc((p - 1) * 1440);
+  H[d] = {}; if (rep) H[d] = (await db(`ger_xetra?select=h&day=eq.${day}`))[0]?.h || {}; else for (const x of await db(`ger_xh?select=h,v&day=eq.${day}`)) H[d][x.h] = x.v;
+  let raw: number[][] = []; for (let k = 0; k < 5; k++) { raw = await fresh("ger_raw", from); if (rep || !raw.length || ber(raw[raw.length - 1][0] * 1e3) >= nm - 1 || T < 540) break; await new Promise((z) => setTimeout(z, 5e3)); }
+  const a: Any[] = raw.map(([t, o, h, l, c]) => ({ m: ber(t * 1e3), o, h, l, c, w: wide(t * 1e3) })).filter((b) => b.m <= nm); if (!a.length) return;
+  // последний торговый день обязан быть с оборотом, иначе зона получилась бы по чужому дню
+  const n = new Map<number, number>(); for (const b of a) { const k = Math.floor(b.m / 1440), t = b.m % 1440; if (k < d && t >= 540 && t < 1050) n.set(k, (n.get(k) || 0) + b.w); }
+  if ([...n].some(([k, x]) => k > p && x >= 200)) { out.z24 = "нет оборота за прошлый день"; return; }
+  let Z: Any = H;
+  if (!rep) { // зона, которую уже показали, задним числом не меняется: каждая новая действует только со своей минуты
+    const L: Any[] = (await db(`ger_zone24?select=t,lo,hi,est&day=eq.${day}&order=t`)).map((x: Any) => ({ ...x, m: ber(Date.parse(x.t)) })), h = Math.max(540, Math.floor(Math.min(T, 1259) / 60) * 60), c = L[L.length - 1], here = c && (h === 540 || c.m >= D + h);
+    if (T <= 1260 && (!here || c.est)) {
+      const z: Any = zones24(a, d, H)(h);
+      if (z && (!here || !z.est)) { const m = !here && T - h >= 0 && T - h <= 4 ? D + h : nm, row = { day, t: iso(utc(m)), lo: z.lo, hi: z.hi, est: z.est }; await db("ger_zone24?on_conflict=t", "POST", row, "resolution=merge-duplicates,return=minimal"); const q = { ...row, m }, i = L.findIndex((x) => x.m === m); i < 0 ? L.push(q) : L[i] = q; }
+    }
+    if (!L.length) return; Z = (t: number) => last(L, D + t) || (t <= 545 ? L[0] : null);
+  }
+  const end = a[a.length - 1].m + 1, q: Any = trade24(a, d, Z, Math.min(nm, end)), cur = q.zone && q.zone(Math.max(540, Math.min(T, 1259))) || (rep ? null : Z(545));
+  const ms = (m: number) => utc(m), pt = (x: number) => +x.toFixed(1), t = q.trade, e: Any = t && finish(a.filter((b) => b.m >= t.m), { ...t, over: false });
+  const tries = q.tries.map((x: Any) => ({ side: x.side, st: x.st, t: ms(x.t), lo: x.z.lo, hi: x.z.hi, ...(x.lv === undefined ? {} : { entry: pt(x.lv), risk: pt(x.risk), tc: ms(x.tc), until: ms(x.until), gap: x.gap.map(pt) }), ...(x.m ? { m: ms(x.m) } : {}) }));
+  const body = { zone: cur && { lo: cur.lo, hi: cur.hi, est: !!cur.est }, tries, trade: t && { ts: ms(t.m), side: t.side, entry: pt(t.entry), risk: pt(t.risk), lo: t.lo, hi: t.hi, t0: ms(t.t0), tc: ms(t.tc), res: e && { r: +e.r.toFixed(3), why: e.why, t: ms(e.m), price: pt(e.price) } }, rep };
+  await db("ger_sig24?on_conflict=day", "POST", { day, at: iso(now), body }, "resolution=merge-duplicates,return=minimal"); out.sig24 = { tries: tries.length, trade: !!t };
+  if (rep) out.body = body;
+}
+// счёт пятого правила: те же условия по ценам биржи и по настоящему обороту завершённых часов
+async function count24(d: number, nm: number, now: number, out: Any) {
+  const D = d * 1440, T = nm - D, day = DAYS(d), X = (await db(`ger_xetra?select=day,h,n&day=lt.${day}&day=gte.${DAYS(d - 16)}&n=gte.36&order=day`)) as Any[]; if (!X.length) return;
+  const H: Any = {}; for (const x of X) H[Date.parse(x.day) / 864e5] = x.h; const p = Date.parse(X[X.length - 1].day) / 864e5, from = utc((p - 1) * 1440); H[d] = {}; for (const x of await db(`ger_xh?select=h,v&day=eq.${day}`)) H[d][x.h] = x.v;
+  const F = await fresh("ger_exraw", from), I = await fresh("ger_raw", from), a: Any[] = exBars(F, I, ber, wide).bars; if (!a.length || a[a.length - 1].m < D + 540) return;
+  const n = new Map<number, number>(); for (const b of a) { const k = Math.floor(b.m / 1440), t = b.m % 1440; if (k < d && t >= 540 && t < 1050) n.set(k, (n.get(k) || 0) + b.w); }
+  let lim = a[a.length - 1].m + 1, why = "", q: Any = null;
+  if ([...n].some(([k, x]) => k > p && x >= 200)) why = "нет зоны: не пришёл оборот акций";
+  else {
+    // пока оборот часа не пришёл, время после него не разбирается; через полтора часа берётся среднее за 5 дней
+    for (let x = 600; x <= 1020; x += 60) if (H[d][x] === undefined && nm < D + x + 150) { lim = Math.min(lim, D + x + 60); break; }
+    q = trade24(a.filter((b) => b.m < lim), d, H, lim);
+  }
+  if (q?.trade) { await save({ day, src: "z24", ...row(q.trade, a, d, now) }); out.c24 = "сделка"; return; }
+  if (T < 1285) return; const b = a.find((b) => b.m >= D + 540) || a[a.length - 1], z = q?.zone && q.zone(1259);
+  why ||= !q.tries.length ? "M5 не закрывалась за зоной" : q.tries.some((x: Any) => x.lv !== undefined) ? "цена не вернулась к FVG" : "после пробоя не было FVG";
+  await save({ day, src: "z24", ...row({ m: b.m, side: 0, entry: b.o, how: "зона24", risk: 0, names: [], fvg: [], lo: z?.lo ?? 0, hi: z?.hi ?? 0, skip: why }, a, d, now) }); out.c24 = why;
+}
+Deno.serve(async (req) => {
   const now = Date.now(), nm = ber(now), d = Math.floor(nm / 1440), T = nm - d * 1440, day = new Date(d * 864e5).toISOString().slice(0, 10), out: Any = { day, T };
+  // пример за 28.12.2026, день до начала счёта
+  if (new URL(req.url).searchParams.get("sample") === "1") { try { const s = Date.parse("2026-12-28") / 864e5; await rule24(s, Math.min(nm, s * 1440 + 1262), now, out, true); return Response.json(out); } catch (e) { return Response.json({ error: String((e as Error).message) }, { status: 500 }); } }
+  if (utc(d * 1440 + 540) >= START && (d + 3) % 7 < 5 && T >= 480) {
+    const bad = (e: unknown) => db("rec_error", "POST", { venue: "ger-z24", msg: String((e as Error).message).slice(0, 200) }).catch(() => {});
+    if (T <= 1380) await rule24(d, nm, now, out).catch(bad);
+    if (T >= 560 && T <= 1320 && T % 2 === 0) try { if (!(await db(`ger_trade?select=src&day=eq.${day}&src=eq.z24`)).length) await count24(d, nm, now, out); } catch (e) { await bad(e); }
+  }
   try {
     // сигнал возможен с 09:05 до 10:00 по Берлину; ещё 20 минут запас на догрузку цен
     const can = utc(d * 1440 + 540) >= START, has = can && T >= 546 && T <= 780 ? (await db(`ger_trade?select=src&day=eq.${day}`)).map((x: Any) => x.src) : [];
@@ -86,7 +147,7 @@ Deno.serve(async () => {
     const EX = O.some((x: Any) => x.src !== "live" && !x.res) ? await exch() : [];
     for (const x of O) {
       const ex = x.src !== "live";
-      const t = { m: ber(Date.parse(x.ts)), side: x.side, entry: x.entry, risk: x.risk, k: x.src === "amd" ? AMD.k : undefined, over: false }, up: Any = {};
+      const t = { m: ber(Date.parse(x.ts)), side: x.side, entry: x.entry, risk: x.risk, k: x.src === "amd" ? AMD.k : undefined, lim: x.src === "z24", over: false }, up: Any = {};
       let res = x.res;
       if (!res) {
         const end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); t.over = nm >= end + (ex ? 45 : 3);

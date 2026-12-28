@@ -47,3 +47,12 @@ grant select on public.ger_zone to anon; create policy "terminal reads zone" on 
 
 -- ger_hours(): для каждого часа ступень 5 пунктов с наибольшим объёмом фьючерса DAX, [час, цена, объём ступени, объём часа].
 -- Разница фьючерса и цены терминала берётся своя для каждого часа. Код в миграции ger_hours_basis
+-- пятое правило: зона объёма за 24 часа. ger_xh: оборот завершённых часов сегодня; ger_zone24: зоны с минутой, с которой они действуют; ger_sig24: подсказки до входа для сайта
+create table public.ger_xh (day date not null, h smallint not null, v double precision not null, n smallint not null, at timestamptz not null default now(), primary key (day, h));
+create table public.ger_zone24 (t timestamptz primary key, day date not null, lo double precision not null, hi double precision not null, est boolean not null default false);
+create table public.ger_sig24 (day date primary key, at timestamptz not null default now(), body jsonb not null);
+alter table public.ger_xh enable row level security; alter table public.ger_zone24 enable row level security; alter table public.ger_sig24 enable row level security;
+revoke all on public.ger_xh, public.ger_zone24, public.ger_sig24 from anon, authenticated;
+grant select on public.ger_sig24 to anon; create policy "terminal reads hints" on public.ger_sig24 for select to anon using (true);
+alter table public.ger_trade drop constraint if exists ger_trade_src_check;
+alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw','amd','vz','vz2','z24'));

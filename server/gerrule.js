@@ -85,7 +85,7 @@ export function finish(a, t) {
   for (; j < a.length && a[j].m < end; j++) {
     const b = a[j];
     if (t.side > 0 ? b.l <= st : b.h >= st) { const x = j > i0 ? (t.side > 0 ? Math.min(st, b.o) : Math.max(st, b.o)) : st; return { r: net(t.side * (x - t.entry) / t.risk), why: "стоп", m: b.m, price: x }; }
-    if (t.side > 0 ? b.h >= tp : b.l <= tp) return { r: net(k), why: "тейк", m: b.m, price: tp };
+    if (!(t.lim && j === i0) && (t.side > 0 ? b.h >= tp : b.l <= tp)) return { r: net(k), why: "тейк", m: b.m, price: tp };
   }
   if (j < a.length || t.over) { const b = a[Math.max(j - 1, i0)]; return { r: net(t.side * (b.c - t.entry) / t.risk), why: "сутки", m: b.m, price: b.c }; }
   return null;
@@ -158,3 +158,54 @@ export function tradesZone(a, d, z, free = 0) {
   }
   return { out, why };
 }
+// Зона объёма за 24 часа, FVG M15 и вход лимитом на его тесте, 10:00–22:00 по Киеву, тейк 1 к 2 (перенос obem_24h.py, режим «24ч тест», без изменений).
+// H: { номер дня: { минута часа по Берлину: оборот 40 акций DAX } }, часы 600–1020, или готовая функция «минута дня → зона». Зона: 20 пунктов с наибольшим объёмом, пересчёт раз в час.
+const Z24 = { row: 5, n: 4, h9: .1602693955642622, age: 5, from: 540, to: 1260, wait: 120 };
+function zones24(a, d, H) {
+  const V = Object.keys(H).map(Number).filter((k) => k < d).sort((x, y) => x - y).map((k) => ({ d: k, h: H[k], s: Object.entries(H[k]).filter(([h, x]) => +h >= 600 && +h <= 1020 && x > 0) })).filter((x) => x.s.length >= 4);
+  const nine = (k) => k < 5 ? null : V.slice(k - 5, k).reduce((q, x) => q + Z24.h9 * x.s.reduce((w, y) => w + y[1], 0), 0) / 5, pi = V.length - 1, p = pi >= 0 && d - V[pi].d <= Z24.age ? V[pi].d : null, C = new Map(), R = new Map();
+  const prof = (day, h) => { // объём часа по ступеням 5 пунктов
+    const id = day + "_" + h; if (C.has(id)) return C.get(id); const o = { P: new Map(), est: false }; let v = h === 540 ? nine(day === d ? V.length : pi) : day === d ? H[d]?.[h] : V[pi].h[h];
+    // биржа отдаёт оборот часа с задержкой: пока его нет, берётся среднее того же часа за 5 дней
+    if (day === d && h > 540 && v === undefined) { const q = V.slice(-5).map((x) => x.h[h]).filter((x) => x > 0); v = q.length ? q.reduce((x, y) => x + y, 0) / q.length : null; o.est = true; }
+    const B = agg(a.slice(lb(a, day * 1440 + h), lb(a, Math.min(day * 1440 + h + 60, day * 1440 + 1050))), 5);
+    if (v > 0) for (const b of B) { const r0 = Math.floor(b.l / 5), r1 = Math.floor(b.h / 5); for (let r = r0; r <= r1; r++) o.P.set(r, (o.P.get(r) || 0) + v / B.length / (r1 - r0 + 1)); }
+    C.set(id, o); return o;
+  };
+  return (t) => {
+    if (p === null) return null; const h = Math.max(540, Math.floor(t / 60) * 60); if (R.has(h)) return R.get(h);
+    const T = new Map(); let est = false; for (let x = 540; x < 1050; x += 60) { const q = x + 60 <= h ? prof(d, x) : x >= h ? prof(p, x) : null; if (!q) continue; est = est || q.est; for (const [r, w] of q.P) T.set(r, (T.get(r) || 0) + w); }
+    let z = null; if (T.size) { const k = [...T.keys()], e = Math.max(...k); let b = -1, w = -1; for (let r = Math.min(...k) - 3; r <= e; r++) { let q = 0; for (let i = 0; i < Z24.n; i++) q += T.get(r + i) || 0; if (q > w) { w = q; b = r; } } z = { lo: b * 5, hi: b * 5 + 20, h, est }; }
+    R.set(h, z); return z;
+  };
+}
+// now: минута по Берлину, до которой известны цены. Возвращает сделку дня, стоящие заявки и пробои, которые ждут FVG
+function trade24(a, d, H, now = Infinity) {
+  const D = d * 1440, A = lb(a, D + 480), b = lb(a, D + 540), out = { trade: null, tries: [], zone: null }; if (cov(a, A, b) < 48) return out;
+  const g0 = .1 * (mx(a, A, b) - mn(a, A, b)), B5 = m5(a, d), B15 = agg(a, 15, lb(a, D - 10 * 1440)), Z = typeof H === "function" ? H : zones24(a, d, H), t1 = D + Z24.to, k0 = Math.max(2, B15.findIndex((x) => x.k * 15 >= D + 480)); let best = null; out.zone = Z;
+  const attempt = (s, z, t) => {
+    const T = { side: s, z, t, st: "prep" }, far = s > 0 ? z.lo : z.hi, near = s > 0 ? z.hi : z.lo; out.tries.push(T);
+    for (let k = k0; k < B15.length; k++) {
+      const x = B15[k], y = B15[k - 1], w = B15[k - 2], tc = x.k * 15 + 15; if (x.k * 15 >= t1) break; if (tc < t) continue; if (tc > t + Z24.wait) { T.st = "nofvg"; return; }
+      const lim = Math.min(tc, now); for (let i = lb(a, t); i < a.length && a[i].m < lim; i++) if (a[i].m % 5 === 4 && a[i].m + 1 <= now && s * (a[i].c - far) < 0) { T.st = "back"; return; }
+      if (tc > now) return; if (x.k - w.k !== 2) continue;
+      const g = s > 0 ? x.l - w.h : w.l - x.h; if (s * (y.c - near) <= 0 || g < g0 || g <= 0) continue;
+      const u = unit(B5, x.e); if (!(u > 0)) { T.st = "nofvg"; return; }
+      const lv = s > 0 ? x.l : x.h, stop = s > 0 ? z.hi - 20 : z.lo + 20, r = Math.max(s * (lv - stop), .5 * u); Object.assign(T, { st: "order", lv, risk: r, tc, until: Math.min(tc + Z24.wait, t1), gap: s > 0 ? [w.h, x.l] : [x.h, w.l] });
+      for (let j = x.e; j < a.length && a[j].m < T.until && a[j].m <= now; j++) {
+        const q = a[j]; if (s > 0 ? q.l <= lv - 1 : q.h >= lv + 1) { T.st = "fill"; T.m = q.m; if (!best || q.m < best.m) best = T; return; }
+        if (s > 0 ? q.h >= lv + 2 * r : q.l <= lv - 2 * r) { T.st = "missed"; return; }
+        if (q.m % 5 === 4 && q.m + 1 <= now && s * (q.c - far) < 0) { T.st = "back"; return; }
+      }
+      if (now >= T.until) T.st = "late"; return;
+    }
+    if (now >= Math.min(t + Z24.wait, t1)) T.st = "nofvg";
+  };
+  for (let q = 1; q < B5.length; q++) {
+    const t = B5[q].k * 5 + 5, x = B5[q].c, y = B5[q - 1].c; if (t <= D + Z24.from) continue; if (t - 5 >= t1 || t > now || best && best.m <= t) break;
+    const z = Z(t - D); if (z) for (const s of [1, -1]) { const e = s > 0 ? z.hi : z.lo; if (s * (x - e) > 0 && s * (y - e) <= 0) attempt(s, z, t); }
+  }
+  if (best) out.trade = { m: best.m, side: best.side, entry: best.lv, X: best.side > 0 ? best.z.lo : best.z.hi, how: "зона24", risk: best.risk, names: [], fvg: [], hi: best.z.hi, lo: best.z.lo, lim: true, t0: best.t, tc: best.tc, gap: best.gap };
+  return out;
+}
+export { trade24, zones24, Z24 };
