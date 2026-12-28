@@ -44,3 +44,6 @@ create table public.ger_zone (day date primary key, zone_day date not null, lo d
 alter table public.ger_xetra enable row level security; alter table public.ger_zone enable row level security;
 revoke all on public.ger_xetra, public.ger_zone from anon, authenticated;
 grant select on public.ger_zone to anon; create policy "terminal reads zone" on public.ger_zone for select to anon using (true);
+
+-- ger_hours(): для каждого часа ступень 5 пунктов с наибольшим объёмом фьючерса DAX, [час, цена, объём ступени, объём часа].
+-- Разница фьючерса и цены терминала берётся своя для каждого часа. Код в миграции ger_hours_basis
