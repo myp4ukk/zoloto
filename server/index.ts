@@ -1,6 +1,6 @@
 import { isOpen, RULES, score } from "./rules.js";
 import { book, candles, delta, spot } from "./feed.js";
-import { NEED, plan, walk } from "./trade.js";
+import { NEED, plan, TR, walk } from "./trade.js";
 const U = Deno.env.get("SUPABASE_URL")! + "/rest/v1/", KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // deno-lint-ignore no-explicit-any
 async function db(path: string, method = "GET", body?: unknown, prefer = "return=minimal"): Promise<any> {
@@ -33,15 +33,15 @@ Deno.serve(async () => {
     const live = await db("vtrade?done=is.false&order=ts");
     let busy = false;
     for (const t of live) {
-      const m1 = await candles("1m", Math.min(1500, Math.ceil((now - Date.parse(t.ts)) / 6e4) + 2)), res = walk(t, m1.slice(0, -1));
+      const m1 = await candles("1m", Math.min(1440, Math.ceil((now - Date.parse(t.ts)) / 6e4) + 2)), res = walk(t, m1.slice(0, -1));
       const done = Object.keys(res).length === 4;
       await db(`vtrade?id=eq.${t.id}`, "PATCH", { res, done });
-      if (!res["3_3h"] || !res["5_3h"]) busy = true;
+      if (!res["3_24h"] || !res["5_24h"]) busy = true;
     }
     const s = q.long >= NEED ? 1 : q.short >= NEED ? -1 : 0;
     if (s && open && !q.warn && !busy && prev && (s > 0 ? prev.l : prev.s) < NEED) {
       const p = plan(s, q.price, c5);
-      if (p) await db("vtrade", "POST", { ts: iso(Date.now()), side: s, off, ...p, l: q.long, s: q.short, items: q.items, texts: q.texts, rules: RULES, res: {}, done: false });
+      if (p) await db("vtrade", "POST", { ts: iso(Date.now()), side: s, off, ...p, l: q.long, s: q.short, items: q.items, texts: q.texts, rules: RULES + "/" + TR, res: {}, done: false });
     }
     await db("rpc/score_refresh", "POST", {});
     return Response.json({ long: q.long, short: q.short, items: q.items, side, sig, open });
