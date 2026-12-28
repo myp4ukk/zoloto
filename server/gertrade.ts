@@ -58,19 +58,20 @@ async function rule24(d: number, nm: number, now: number, out: Any, rep = false)
   // последний торговый день обязан быть с оборотом, иначе зона получилась бы по чужому дню
   const n = new Map<number, number>(); for (const b of a) { const k = Math.floor(b.m / 1440), t = b.m % 1440; if (k < d && t >= 540 && t < 1050) n.set(k, (n.get(k) || 0) + b.w); }
   if ([...n].some(([k, x]) => k > p && x >= 200)) { out.z24 = "нет оборота за прошлый день"; return; }
-  let Z: Any = H;
+  let Z: Any = H, zs: Any[] = [];
   if (!rep) { // зона, которую уже показали, задним числом не меняется: каждая новая действует только со своей минуты
     const L: Any[] = (await db(`ger_zone24?select=t,lo,hi,est&day=eq.${day}&order=t`)).map((x: Any) => ({ ...x, m: ber(Date.parse(x.t)) })), h = Math.max(540, Math.floor(Math.min(T, 1259) / 60) * 60), c = L[L.length - 1], here = c && (h === 540 || c.m >= D + h);
     if (T <= 1260 && (!here || c.est)) {
       const z: Any = zones24(a, d, H)(h);
       if (z && (!here || !z.est)) { const m = !here && T - h >= 0 && T - h <= 4 ? D + h : nm, row = { day, t: iso(utc(m)), lo: z.lo, hi: z.hi, est: z.est }; await db("ger_zone24?on_conflict=t", "POST", row, "resolution=merge-duplicates,return=minimal"); const q = { ...row, m }, i = L.findIndex((x) => x.m === m); i < 0 ? L.push(q) : L[i] = q; }
     }
-    if (!L.length) return; Z = (t: number) => last(L, D + t) || (t <= 545 ? L[0] : null);
+    if (!L.length) return; zs = L.sort((x, y) => x.m - y.m).map((x) => [utc(x.m), x.lo, x.hi]); Z = (t: number) => last(L, D + t) || (t <= 545 ? L[0] : null);
   }
   const end = a[a.length - 1].m + 1, q: Any = trade24(a, d, Z, Math.min(nm, end)), cur = q.zone && q.zone(Math.max(540, Math.min(T, 1259))) || (rep ? null : Z(545));
+  if (rep) for (let h = 540; h < 1260; h += 60) { const z = q.zone(h); if (z) zs.push([utc(D + h), z.lo, z.hi]); }
   const ms = (m: number) => utc(m), pt = (x: number) => +x.toFixed(1), t = q.trade, e: Any = t && finish(a.filter((b) => b.m >= t.m), { ...t, over: false });
   const tries = q.tries.map((x: Any) => ({ side: x.side, st: x.st, t: ms(x.t), lo: x.z.lo, hi: x.z.hi, ...(x.lv === undefined ? {} : { entry: pt(x.lv), risk: pt(x.risk), tc: ms(x.tc), until: ms(x.until), gap: x.gap.map(pt) }), ...(x.m ? { m: ms(x.m) } : {}) }));
-  const body = { zone: cur && { lo: cur.lo, hi: cur.hi, est: !!cur.est }, tries, trade: t && { ts: ms(t.m), side: t.side, entry: pt(t.entry), risk: pt(t.risk), lo: t.lo, hi: t.hi, t0: ms(t.t0), tc: ms(t.tc), res: e && { r: +e.r.toFixed(3), why: e.why, t: ms(e.m), price: pt(e.price) } }, rep };
+  const body = { zone: cur && { lo: cur.lo, hi: cur.hi, est: !!cur.est }, zs, tries, trade: t && { ts: ms(t.m), side: t.side, entry: pt(t.entry), risk: pt(t.risk), lo: t.lo, hi: t.hi, t0: ms(t.t0), tc: ms(t.tc), res: e && { r: +e.r.toFixed(3), why: e.why, t: ms(e.m), price: pt(e.price) } }, rep };
   await db("ger_sig24?on_conflict=day", "POST", { day, at: iso(now), body }, "resolution=merge-duplicates,return=minimal"); out.sig24 = { tries: tries.length, trade: !!t };
   if (rep) out.body = body;
 }
