@@ -34,6 +34,27 @@ export function signal(a, d, B5) {
   }
   return best && a[best.i].m - D <= RULE.win ? { ...best, hi, lo } : null;
 }
+// все сигналы окна по порядку: для правила «ждать весь час» (перенос zhdat.py без изменений)
+export function signals(a, d, B5) {
+  const D = d * 1440, A = lb(a, D + 480), b = lb(a, D + 540), c = lb(a, D + RULE.win), N = a.length, R = [];
+  if (b - A < 48) return R;
+  const hi = mx(a, A, b), lo = mn(a, A, b), z = RULE.tol * (hi - lo), at = (x) => { let i = 0; while (i < B5.length && B5[i].s < x) i++; return i; }, qf = at(A), q0 = at(b), qe = at(c);
+  for (const s of [1, -1]) {
+    const hh = (q) => s > 0 ? B5[q].h : -B5[q].l, ll = (q) => s > 0 ? B5[q].l : -B5[q].h, cc = (q) => s * B5[q].c, lv = s > 0 ? hi : -lo;
+    let X = null, fl = NaN;
+    for (let q = qf + 3; q < qe; q++) {
+      if (q >= q0) {
+        if (X === null) { if (hh(q) >= lv - z) X = hh(q); } else if (hh(q) > X) X = hh(q);
+        if (X !== null) {
+          const back = X > lv && cc(q) < lv && (hh(q) > lv || cc(q - 1) >= lv), br = cc(q) < fl && cc(q - 1) >= fl, e = B5[q].e;
+          if ((back || br) && e < N && a[e].m - a[e - 1].m <= 5 && a[e].m - D <= RULE.win) R.push({ i: e, side: -s, X: s * Math.max(X, lv), how: back ? "возврат" : "слом", hi, lo });
+        }
+      }
+      const m = q - 1; if (ll(m) < ll(m - 1) && ll(m) < ll(m + 1)) fl = ll(m);
+    }
+  }
+  return R.sort((p, q) => p.i - q.i || p.side - q.side);
+}
 // рядом с местом снятия есть FVG H1/H4 или важный уровень
 export function near(a, d, S) {
   const D = d * 1440, A = lb(a, D + 480), b = lb(a, D + 540), w = S.hi - S.lo, e = S.side > 0 ? S.lo : S.hi, x = S.side > 0 ? mn(a, b, S.i) : mx(a, b, S.i), z0 = Math.min(e, x) - .1 * w, z1 = Math.max(e, x) + .1 * w;
@@ -70,9 +91,17 @@ export function finish(a, t) {
   return null;
 }
 // сделка дня d или null; skip: почему сигнал не стал сделкой
-export function trade(a, d) {
-  const B5 = agg(a, 5, lb(a, d * 1440 - 14 * 1440)), S = signal(a, d, B5); if (!S) return null;
+function make(a, d, B5, S) {
   const F = near(a, d, S), entry = a[S.i].o, u = unit(B5, S.i), room = S.side * (entry - S.X) + RULE.buf, t = { m: a[S.i].m, side: S.side, entry, X: S.X, how: S.how, risk: Math.max(room, .5 * u), names: F.names, fvg: F.fvg, hi: S.hi, lo: S.lo };
-  if (!(u > 0) || room <= 0) t.skip = "нет места для стопа"; else if (!F.names.length && !F.fvg.length) t.skip = "рядом нет FVG и важного уровня";
+  t.ok = F.names.length + F.fvg.length > 0;
+  if (!(u > 0) || room <= 0) t.skip = "нет места для стопа"; else if (!t.ok) t.skip = "рядом нет FVG и важного уровня";
   return t;
+}
+const m5 = (a, d) => agg(a, 5, lb(a, d * 1440 - 14 * 1440));
+export function trade(a, d) { const B5 = m5(a, d), S = signal(a, d, B5); return S ? make(a, d, B5, S) : null; }
+// первый сигнал окна, прошедший отбор; если таких нет, последний из отсеянных с пометкой none
+export function tradeWait(a, d) {
+  const B5 = m5(a, d); let last = null;
+  for (const S of signals(a, d, B5)) { const t = make(a, d, B5, S); if (t.ok) return t; last = t; }
+  return last && { ...last, none: true, skip: "за час подходящего входа не было" };
 }

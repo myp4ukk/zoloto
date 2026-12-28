@@ -1,7 +1,8 @@
 // Виртуальные сделки по GER40: снятие Франкфурта 10:00–11:00 по Киеву, тейк 1 к 2. Реальных денег, биржи и счёта нет.
-// Два счёта: ex по ценам фьючерса DAX с Eurex (главный, задержка 15 минут) и live по живой цене терминала.
+// Два правила по ценам фьючерса DAX с Eurex (задержка 15 минут): ex берёт первый сигнал дня, exw ждёт весь час первый сигнал,
+// прошедший отбор. Справочно live: первый сигнал по живой цене терминала.
 // Запуск раз в минуту. Правило в gerrule.js, минутные цены пишет ger.ts. Сделка дня записывается один раз и больше не меняется.
-import { finish, trade } from "./gerrule.js";
+import { finish, trade, tradeWait } from "./gerrule.js";
 import { exBars } from "./gerex.js";
 const U = Deno.env.get("SUPABASE_URL")! + "/rest/v1/", KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, M = 6e4;
 const START = Date.parse("2026-12-28T14:00:00Z"); // более ранние дни в счёт не идут
@@ -46,14 +47,18 @@ Deno.serve(async () => {
       if (t) { await save({ day, src: "live", ...row(t, a, d, now) }); out.live = t.skip || "сделка"; }
     }
     // биржа отдаёт сделки через 15 минут, поэтому тот же сигнал ищется позже, с запасом до 13:00 по Берлину
-    if (can && T >= 560 && T <= 780 && !has.includes("ex")) {
-      const a = await exch(), t = a.length ? trade(a, d) : null;
-      if (t) { await save({ day, src: "ex", ...row(t, a, d, now) }); out.ex = t.skip || "сделка"; }
+    if (can && T >= 560 && T <= 780 && !(has.includes("ex") && has.includes("exw"))) {
+      const a = await exch();
+      if (a.length && !has.includes("ex")) { const t = trade(a, d); if (t) { await save({ day, src: "ex", ...row(t, a, d, now) }); out.ex = t.skip || "сделка"; } }
+      if (a.length && !has.includes("exw")) { // «не было» пишется, только когда пришли цены за всё окно
+        const t: Any = tradeWait(a, d), full = T >= 640 && a[a.length - 1].m > d * 1440 + 600;
+        if (t && (!t.none || full)) { await save({ day, src: "exw", ...row(t, a, d, now) }); out.exw = t.skip || "сделка"; }
+      }
     }
-    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=8");
-    const EX = O.some((x: Any) => x.src === "ex" && !x.res) ? await exch() : [];
+    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=12");
+    const EX = O.some((x: Any) => x.src !== "live" && !x.res) ? await exch() : [];
     for (const x of O) {
-      const ex = x.src === "ex";
+      const ex = x.src !== "live";
       const t = { m: ber(Date.parse(x.ts)), side: x.side, entry: x.entry, risk: x.risk, over: false }, up: Any = {};
       let res = x.res;
       if (!res) {
@@ -62,7 +67,7 @@ Deno.serve(async () => {
         if (r) up.res = res = { r: +r.r.toFixed(3), why: r.why, t: iso(utc(r.m)), price: +r.price.toFixed(1) };
       }
       const c = { ...(x.chk || {}) };
-      if (ex) { if (res) up.chk = { done: true }; if (Object.keys(up).length) await db(`ger_trade?day=eq.${x.day}&src=eq.ex`, "PATCH", up); continue; }
+      if (ex) { if (res) up.chk = { done: true }; if (Object.keys(up).length) await db(`ger_trade?day=eq.${x.day}&src=eq.${x.src}`, "PATCH", up); continue; }
       if (c.x == null) { const v = await onExchange(ber(Date.parse(x.xm)), x.side < 0, x.x, now); if (v !== null) c.x = v; }
       if (res && res.why !== "сутки" && c.out == null) { const v = await onExchange(ber(Date.parse(res.t)), (res.why === "тейк") === (x.side > 0), res.price, now); if (v !== null) c.out = v; }
       if (res && (c.x != null && (c.out != null || res.why === "сутки") || now - Date.parse(res.t) > 6 * 36e5)) c.done = true;
