@@ -1,0 +1,36 @@
+create table public.ger_px (t timestamptz primary key, o real not null, h real not null, l real not null, c real not null);
+create table public.ger_vol (t timestamptz primary key, v real not null, b real not null, n int not null, lv jsonb not null, big jsonb not null default '[]');
+create table public.ger_state (id int primary key check (id = 1), updated_at timestamptz not null, body jsonb not null);
+alter table public.ger_px enable row level security;
+alter table public.ger_vol enable row level security;
+alter table public.ger_state enable row level security;
+revoke all on public.ger_px, public.ger_vol, public.ger_state from anon, authenticated;
+grant select on public.ger_vol, public.ger_state to anon;
+create policy "terminal reads dax volume" on public.ger_vol for select to anon using (true);
+create policy "terminal reads ger state" on public.ger_state for select to anon using (true);
+comment on table public.ger_px is 'GER40 в шкале индекса DAX (EUR). Старше 30 дней часовые строки, старше недели на момент импорта 5 минут, дальше минутные';
+comment on table public.ger_vol is 'Сделки фьючерсов DAX с Eurex (бесплатные данные с задержкой 15 минут), в контрактах FDAX: FDAX 1, FDXM 0.2, FDXS 0.04. b: покупки по правилу тика, это оценка. lv: объём по ценам, big: крупные ордера [мс, цена, объём, сторона]';
+create function public.ger_bars(tf text, n int) returns jsonb language sql stable security definer set search_path = '' as $$
+with p as (select case tf when '1m' then 60 when '3m' then 180 when '5m' then 300 when '15m' then 900 when '1h' then 3600 when '4h' then 14400 when '1d' then 86400 end s, least(greatest(n, 1), 3000) k),
+f as (select now() - make_interval(secs => p.s * p.k * 2.2 + 432000) t0, p.* from p),
+x as (select a.*, case when f.s > 3600 then (date_bin(make_interval(secs => f.s), a.t at time zone 'Europe/Berlin', timestamp '2024-01-01')) at time zone 'Europe/Berlin'
+  else to_timestamp(floor(extract(epoch from a.t) / f.s) * f.s) end g from public.ger_px a, f where a.t >= f.t0),
+b as (select g, (array_agg(o order by t))[1] o, max(h) h, min(l) l, (array_agg(c order by t desc))[1] c from x group by g),
+w as (select case when f.s > 3600 then (date_bin(make_interval(secs => f.s), a.t at time zone 'Europe/Berlin', timestamp '2024-01-01')) at time zone 'Europe/Berlin'
+  else to_timestamp(floor(extract(epoch from a.t) / f.s) * f.s) end g, sum(a.v) v, sum(a.b) b from public.ger_vol a, f where a.t >= f.t0 group by 1),
+z as (select b.*, w.v, w.b vb from b left join w using (g) order by g desc limit (select k from p))
+select coalesce(jsonb_agg(jsonb_build_array(extract(epoch from g)::bigint, round(o::numeric, 1), round(h::numeric, 1), round(l::numeric, 1), round(c::numeric, 1), round(v::numeric, 2), round(vb::numeric, 2)) order by g), '[]') from z;
+$$;
+revoke execute on function public.ger_bars(text, int) from public;
+grant execute on function public.ger_bars(text, int) to anon, service_role;
+create function public.ger_compact() returns void language sql security definer set search_path = '' as $$
+with d as (delete from public.ger_px where t < date_trunc('hour', now()) - interval '35 days' and t >= now() - interval '40 days' returning *)
+insert into public.ger_px select date_trunc('hour', t), (array_agg(o order by t))[1], max(h), min(l), (array_agg(c order by t desc))[1] from d group by 1;
+delete from public.ger_vol where t < now() - interval '60 days';
+$$;
+revoke execute on function public.ger_compact() from public, anon, authenticated;
+create table public.news_ger40 (date date primary key, updated_at timestamptz not null default now(), body jsonb not null);
+alter table public.news_ger40 enable row level security;
+revoke all on public.news_ger40 from anon, authenticated;
+grant select on public.news_ger40 to anon;
+create policy "terminal reads ger40 news" on public.news_ger40 for select to anon using (true);
