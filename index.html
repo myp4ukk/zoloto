@@ -615,7 +615,7 @@ function posTab(){const o=S.price==null?null:OFF;$("#p_off").className=calErr?"r
   const a=Q.reduce((n,q)=>n+q.s,0),b=Q.reduce((n,q)=>n+q.l,0),d=Math.abs(a-b)<2?0:a>b?-1:1,Z=zones(),my=x=>f(x+o,1);
   const zr=(n,z)=>`<tr><td style="white-space:nowrap">${n}</td><td class="n" style="white-space:nowrap"><b>${z?(z.hi-z.lo<2?my(z.c):my(z.lo)+" – "+my(z.hi)):"–"}</b></td><td class="m">${z?`${f(Math.abs(z.c-S.price),1)} пт от цены. ${z.t.join(", ")}`:"подходящих уровней нет"}</td></tr>`;
   const side=(name,k,c,sum,q0)=>`<div class="sd ${c}"><div class="sh"><b>${name}</b><span>${sum} из 10</span></div><ul>${[...Q].sort((x,y)=>y[k]-x[k]).map(q=>`<li class="${q[k]?"ok":""}"><i>${q[k]?"✓ +1":"0"}</i><div>${q.say[q0+(q[k]?0:1)]}<small>${q.t}</small></div></li>`).join("")}</ul></div>`;
-  put($("#pol"),`${newsWarn()}<div class="vd">Сейчас: <b class="${d<0?"r":d>0?"g":"y"}">${d<0?"больше за ШОРТ":d>0?"больше за ЛОНГ":"нет перевеса"}</b></div><p class="m" style="margin:4px 0 14px">${d?"":"Перевес считается от 2 баллов разницы. "}Баллы показывают, сколько условий совпало. Это не вероятность прибыли и не сигнал на вход. На истории GER40 эта оценка ещё не проверена.</p>
+  put($("#pol"),`${newsWarn()}<div class="vd">Сейчас: <b class="${d<0?"r":d>0?"g":"y"}">${d<0?"больше за ШОРТ":d>0?"больше за ЛОНГ":"нет перевеса"}</b></div><p class="m" style="margin:4px 0 14px">${d?"":"Перевес считается от 2 баллов разницы. "}Баллы показывают, сколько условий совпало. Это не вероятность прибыли и не сигнал на вход.</p><div class="wn"><b>Оценка не предсказывает, куда пойдёт цена.</b> Проверка на GER40 за 2025 – 09.2026: при перевесе от 2 баллов цена через 2 часа шла в ту сторону в 50% случаев, при 6 баллах и больше в 45%. Не используйте её для выбора стороны.</div>
    <div class="sds">${side("ЛОНГ","l","lg",b,0)}${side("ШОРТ","s","st",a,2)}</div>
    <h3>Откуда возможен разворот</h3>${Z?`<table><tbody>${zr("На час, сверху",Z.hu)}${zr("На час, снизу",Z.hd)}${zr("На день, сверху",Z.du)}${zr("На день, снизу",Z.dd)}</tbody></table>
    <p class="m" style="max-width:860px">Это места, где стоит ждать реакции, а не прогноз. На истории GER40 эти зоны ещё не проверены.</p>`:'<p class="m">Собираю уровни.</p>'}`)}
@@ -631,7 +631,7 @@ offTick();tools();loadF().then(()=>{sock();seed()});loadK(true);
 setInterval(()=>{scanWalls();reanalyse();ui();draw()},1000);setInterval(()=>{loadK();loadF()},6e4);setInterval(()=>loadK(true),36e5);loadN();setInterval(loadN,3e5);loadC();setInterval(loadC,12e4);addEventListener("resize",()=>draw());
 
 /* ---------- новая версия открывается сама ---------- */
-const VER="28.12-5";$("#ver").textContent="Версия "+VER;
+const VER="28.12-6";$("#ver").textContent="Версия "+VER;
 async function fresh(){if(!location.protocol.startsWith("http"))return;try{const r=await fetch("version.txt?"+Date.now(),{cache:"no-store"});if(!r.ok)return;const v=(await r.text()).trim();if(!/^[\w.-]{1,20}$/.test(v)||v===VER||new URLSearchParams(location.search).get("v")===v)return;location.replace(location.pathname+"?v="+v)}catch{}}
 fresh();setInterval(fresh,12e4);document.addEventListener("visibilitychange",()=>{document.hidden||fresh()});addEventListener("pageshow",e=>{e.persisted&&fresh()});
 </script></body></html>
