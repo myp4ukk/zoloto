@@ -208,4 +208,13 @@ function trade24(a, d, H, now = Infinity) {
   if (best) out.trade = { m: best.m, side: best.side, entry: best.lv, X: best.side > 0 ? best.z.lo : best.z.hi, how: "зона24", risk: best.risk, names: [], fvg: [], hi: best.z.hi, lo: best.z.lo, lim: true, t0: best.t, tc: best.tc, gap: best.gap };
   return out;
 }
-export { trade24, zones24, Z24 };
+// Пара правил, тейк 1 к 2 (перенос para.py без изменений). p, q: сигналы двух правил за день или null.
+// Вход в минуту второго сигнала по его цене и с его стопом, если стоп первого ещё не задет. Пришли вместе: берётся дальний стоп.
+function pair(a, p, q) {
+  if (!p || !q) return { skip: "сигнал дало не больше одного правила" };
+  if (p.m > q.m || p.m === q.m && p.risk > q.risk) [p, q] = [q, p];
+  const st = p.entry - p.side * p.risk, i = lb(a, p.m), j = lb(a, q.m); let hit = false; for (let k = i; k < j && !hit; k++) hit = p.side > 0 ? a[k].l <= st : a[k].h >= st;
+  if (hit) return { skip: "стоп первого правила задет до второго" }; if (p.side !== q.side) return { skip: "правила показали в разные стороны" };
+  return { ...q, k: 2 };
+}
+export { trade24, zones24, Z24, pair };

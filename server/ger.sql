@@ -55,4 +55,4 @@ alter table public.ger_xh enable row level security; alter table public.ger_zone
 revoke all on public.ger_xh, public.ger_zone24, public.ger_sig24 from anon, authenticated;
 grant select on public.ger_sig24 to anon; create policy "terminal reads hints" on public.ger_sig24 for select to anon using (true);
 alter table public.ger_trade drop constraint if exists ger_trade_src_check;
-alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw','amd','vz','vz2','z24'));
+alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw','amd','vz','vz2','z24','p1','p2'));
