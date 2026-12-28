@@ -125,3 +125,36 @@ export function tradeAmd(a, d) {
   const u = unit(m5(a, d), i), room = t.side * (t.entry - t.X) + RULE.buf; t.risk = Math.max(room, .5 * u);
   return u > 0 && room > 0 ? t : no("нет места для стопа");
 }
+// Пробой вчерашней зоны объёма, 10:00–11:00 по Киеву, тейк 1 к 2 (перенос obem.py, описание в zona1011-pravilo.md, без изменений).
+// Зона: оборот 40 акций DAX на Xetra по часам, поровну по пятиминуткам и ступеням в 10 пунктов; самая крупная ступень и соседние от 70%.
+export const ZONE = { row: 10, near: .7, h9: .16, age: 5 };
+export function zoneOf(a, d, hours) {
+  const v = Object.entries(hours).map(([h, x]) => [+h, x]).filter(([h, x]) => h >= 600 && h <= 1020 && x > 0); if (v.length < 4) return null;
+  v.push([540, ZONE.h9 * v.reduce((s, x) => s + x[1], 0)]);
+  const D = d * 1440, B = agg(a.slice(lb(a, D + 540), lb(a, D + 1050)), 5), P = new Map(); if (B.length < 20) return null;
+  const by = new Map(); for (const b of B) { const h = Math.floor((b.k * 5 - D) / 60) * 60; by.has(h) || by.set(h, []); by.get(h).push(b); }
+  const vol = new Map(v);
+  for (const b of B) {
+    const h = Math.floor((b.k * 5 - D) / 60) * 60, x = (vol.get(h) || 0) / by.get(h).length; if (!x) continue;
+    const r0 = Math.floor(b.l / ZONE.row), r1 = Math.floor(b.h / ZONE.row); for (let r = r0; r <= r1; r++) P.set(r, (P.get(r) || 0) + x / (r1 - r0 + 1));
+  }
+  let k = null; for (const [r, x] of P) if (k === null || x > P.get(k)) k = r; if (k === null) return null;
+  const t = P.get(k) * ZONE.near; let lo = k, hi = k; while ((P.get(lo - 1) || 0) >= t) lo--; while ((P.get(hi + 1) || 0) >= t) hi++;
+  return { lo: lo * ZONE.row, hi: (hi + 1) * ZONE.row, mid: (k + .5) * ZONE.row };
+}
+// сделки дня: первый пробой каждой стороны; free: минута, до которой открыта прошлая сделка. why: почему сделок нет
+export function tradesZone(a, d, z, free = 0) {
+  const D = d * 1440, B5 = m5(a, d), out = [], seen = new Set(); let why = "пробоя зоны не было";
+  for (let q = 1; q < B5.length; q++) {
+    const b = B5[q], p = B5[q - 1], t = b.k * 5 + 5 - D; if (t < 540 || t > 600) continue;
+    if (b.e >= a.length || a[b.e].m - a[b.e - 1].m > 5 || b.k - p.k > 1) continue;
+    for (const s of [1, -1]) {
+      if (seen.has(s) || !(s > 0 ? b.c > z.hi && p.c <= z.hi : b.c < z.lo && p.c >= z.lo)) continue; seen.add(s);
+      const m = a[b.e].m, entry = a[b.e].o, X = s > 0 ? z.lo : z.hi, u = unit(B5, b.e), room = s * (entry - X) + RULE.buf;
+      if (m < free) { why = "прошлая сделка ещё открыта"; continue; } if (!(u > 0) || room <= 0) { why = "нет места для стопа"; continue; }
+      const T = { m, side: s, entry, X, how: "зона", risk: Math.max(room, .5 * u), names: [], fvg: [], hi: z.hi, lo: z.lo }, r = finish(a.slice(lb(a, m)), T);
+      free = r ? r.m + 1 : m + 1440 + ((d + 3) % 7 === 4 ? 2880 : 0); out.push(T);
+    }
+  }
+  return { out, why };
+}

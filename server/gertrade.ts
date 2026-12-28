@@ -1,8 +1,9 @@
 // Виртуальные сделки по GER40: снятие Франкфурта 10:00–11:00 по Киеву, тейк 1 к 2. Реальных денег, биржи и счёта нет.
 // Два правила по ценам фьючерса DAX с Eurex (задержка 15 минут): ex берёт первый сигнал дня, exw ждёт весь час первый сигнал,
-// прошедший отбор. Третье правило amd: часовая АМД, вход в 11:00, тейк 1 к 3, те же цены биржи. Справочно live: первый сигнал по живой цене терминала.
-// Запуск раз в минуту. Правило в gerrule.js, минутные цены пишет ger.ts. Сделка дня записывается один раз и больше не меняется.
-import { AMD, finish, trade, tradeAmd, tradeWait } from "./gerrule.js";
+// прошедший отбор. Третье правило amd: часовая АМД, вход в 11:00, тейк 1 к 3, те же цены биржи.
+// Четвёртое vz: пробой вчерашней зоны объёма с 10:00 до 11:00, тейк 1 к 2 (vz2: вторая сделка дня, в другую сторону). Справочно live: первый сигнал по живой цене терминала.
+// Запуск раз в минуту. Правило в gerrule.js, минутные цены пишет ger.ts. Сделка записывается один раз и больше не меняется.
+import { AMD, finish, trade, tradeAmd, tradesZone, tradeWait, zoneOf } from "./gerrule.js";
 import { exBars } from "./gerex.js";
 const U = Deno.env.get("SUPABASE_URL")! + "/rest/v1/", KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, M = 6e4;
 const START = Date.parse("2026-12-28T14:00:00Z"); // более ранние дни в счёт не идут
@@ -60,7 +61,28 @@ Deno.serve(async () => {
       const a = await exch(50);
       if (a.length && a[a.length - 1].m > d * 1440 + 601) { const t: Any = tradeAmd(a, d); if (t) { await save({ day, src: "amd", ...row(t, a, d, now) }); out.amd = t.skip || "сделка"; } }
     }
-    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=16");
+    // вчерашняя зона объёма: считается утром один раз. Только по последнему торговому дню и только при обороте хотя бы 36 акций из 40
+    const wd = (d + 3) % 7 < 5;
+    if (can && wd && T >= 480 && T <= 780 && T % 3 === 0 && !(await db(`ger_zone?select=day&day=eq.${day}`)).length) {
+      const a = await exch(), n = new Map<number, number>(); for (const b of a) { const k = Math.floor(b.m / 1440), t = b.m % 1440; if (k < d && k >= d - 5 && t >= 540 && t < 1050) n.set(k, (n.get(k) || 0) + b.w); }
+      const z = Math.max(-1, ...[...n].filter(([, x]) => x >= 200).map(([k]) => k));
+      if (z > 0) {
+        const zd = new Date(z * 864e5).toISOString().slice(0, 10), x = (await db(`ger_xetra?select=h,n&day=eq.${zd}`))[0], q = x && x.n >= 36 ? zoneOf(a, z, x.h) : null;
+        if (q) { await db("ger_zone?on_conflict=day", "POST", { day, zone_day: zd, ...q }, "resolution=ignore-duplicates,return=minimal"); out.zone = q; }
+      }
+    }
+    if (can && wd && T >= 560 && T <= 780 && !has.includes("vz2") && !(has.includes("vz") && T > 700)) {
+      const a = await exch(), z = a.length ? (await db(`ger_zone?select=lo,hi&day=eq.${day}`))[0] : null, full = a.length > 0 && T >= 640 && a[a.length - 1].m > d * 1440 + 601;
+      const none = (skip: string) => { const i = a.findIndex((b: Any) => b.m >= d * 1440 + 600), b = a[i]; return save({ day, src: "vz", ...row({ m: b.m, side: 0, entry: b.o, how: "зона", risk: 0, names: [], fvg: [], lo: z?.lo ?? 0, hi: z?.hi ?? 0, skip }, a, d, now) }); };
+      if (z) {
+        const L = (await db(`ger_trade?select=ts,side,entry,risk,res&src=in.(vz,vz2)&skip=is.null&day=lt.${day}&order=ts.desc&limit=1`))[0]; let free = 0;
+        if (L) { const m = ber(Date.parse(L.ts)), e = L.res ? { m: ber(Date.parse(L.res.t)) } : finish(a.filter((b: Any) => b.m >= m), { m, side: L.side, entry: L.entry, risk: L.risk }); free = e ? e.m + 1 : m + 1440 + ((Math.floor(m / 1440) + 3) % 7 === 4 ? 2880 : 0); }
+        const q = tradesZone(a, d, z, free);
+        for (const [i, t] of q.out.entries()) { const src = i ? "vz2" : "vz"; if (!has.includes(src)) { await save({ day, src, ...row(t, a, d, now) }); out[src] = "сделка"; } }
+        if (!q.out.length && full && !has.includes("vz")) { await none(q.why); out.vz = q.why; }
+      } else if (full && T >= 770 && !has.includes("vz")) { await none("нет зоны: не пришёл оборот акций"); out.vz = "нет зоны"; }
+    }
+    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=24");
     const EX = O.some((x: Any) => x.src !== "live" && !x.res) ? await exch() : [];
     for (const x of O) {
       const ex = x.src !== "live";

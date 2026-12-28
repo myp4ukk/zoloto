@@ -37,4 +37,10 @@ create policy "terminal reads ger40 news" on public.news_ger40 for select to ano
 -- ger_flow(): объём по ценам и крупные сделки за последние торговые сутки, код в миграции ger_flow
 -- второе правило «Ждать весь час»
 alter table public.ger_trade drop constraint if exists ger_trade_src_check;
-alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw','amd'));
+alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw','amd','vz','vz2'));
+-- вчерашняя зона объёма: оборот акций DAX по часам Берлина и готовая зона на день
+create table public.ger_xetra (day date primary key, h jsonb not null, n smallint not null, at timestamptz not null default now());
+create table public.ger_zone (day date primary key, zone_day date not null, lo double precision not null, hi double precision not null, mid double precision not null, at timestamptz not null default now());
+alter table public.ger_xetra enable row level security; alter table public.ger_zone enable row level security;
+revoke all on public.ger_xetra, public.ger_zone from anon, authenticated;
+grant select on public.ger_zone to anon; create policy "terminal reads zone" on public.ger_zone for select to anon using (true);
