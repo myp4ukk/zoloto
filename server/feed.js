@@ -8,3 +8,5 @@ export async function book(){mul??=num((await j("public/instruments?instType=SWA
 // доля покупок берётся из поминутной записи сделок OKX; свеча с неполной записью остаётся без дельты
 export function delta(c5,tape){const m=new Map();for(const x of tape){const t=Math.floor(Date.parse(x.minute)/3e5)*3e5,o=m.get(t)||{b:0,s:0,n:0,full:true};o.b+=x.buy.reduce((a,v)=>a+v,0);o.s+=x.sell.reduce((a,v)=>a+v,0);o.n++;o.full&&=x.is_full;m.set(t,o)}
   const last=c5[c5.length-1].t;for(const x of c5){const o=m.get(x.t);if(o&&o.full&&o.b+o.s>0&&(o.n===5||x.t===last))x.b=x.v*o.b/(o.b+o.s)}}
+// спот XAU/USD: цена оракула Hyperliquid. Хранится отдельно, на баллы и сделки не влияет
+export async function spot(){const r=await fetch("https://api.hyperliquid.xyz/info",{method:"POST",headers:{"content-type":"application/json"},body:'{"type":"metaAndAssetCtxs","dex":"xyz"}',signal:AbortSignal.timeout(6000)});if(!r.ok)throw new Error("HTTP "+r.status);const[m,c]=await r.json(),i=m.universe.findIndex(x=>x.name==="xyz:GOLD");return i<0?null:num(c[i].oraclePx)||null}
