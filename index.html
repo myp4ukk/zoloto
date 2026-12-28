@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#0a0c12"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Золото"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>Золото: терминал ликвидности</title>
+<style>
+:root{--bg:#0a0c12;--p:#12151f;--p2:#1b2030;--l:#232837;--t:#eceef5;--m:#8f95a8;--g:#3ecf8e;--r:#ef5f6b;--y:#f5b04c;--v:#a78bfa}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+#app{max-width:1200px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:10px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--l);flex-wrap:wrap}
+header b{font-size:18px}select,button{font:inherit;color:var(--t);background:var(--p);border:1px solid var(--l);border-radius:9px;padding:7px 11px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--v)}
+#st{margin-left:auto;color:var(--m);font-size:13px}#st i{display:inline-block;width:9px;height:9px;border-radius:9px;background:var(--y);margin-right:6px}#st.ok i{background:var(--g)}#st.bad i{background:var(--r)}
+#err{display:none;background:#3a1a20;color:#ffc9ce;padding:10px 16px}
+#sum{padding:14px 16px;border-bottom:1px solid var(--l);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 24px}
+#price{font-size:28px;font-weight:650}#reg{font-size:22px;font-weight:650}.m{color:var(--m)}.g{color:var(--g)}.r{color:var(--r)}.y{color:var(--y)}.v{color:var(--v)}
+.ps{display:flex;gap:6px 18px;flex-wrap:wrap;font-size:14px;align-items:center}.bar{display:inline-block;width:64px;height:8px;border-radius:8px;background:var(--r);overflow:hidden;margin:0 6px;vertical-align:1px}.bar i{display:block;height:100%;background:var(--g)}
+#cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:12px 16px;border-bottom:1px solid var(--l)}
+.c{background:var(--p);border:1px solid var(--l);border-radius:11px;padding:9px 12px}.c div{font-size:12.5px;color:var(--m)}.c b{font-size:18px;display:block}
+nav{display:flex;border-bottom:1px solid var(--l);overflow-x:auto}nav button{background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:11px 15px;color:var(--m);white-space:nowrap}nav .on{color:var(--t);border-color:var(--v)}
+.tab{display:none;flex:1}.tab.on{display:block}
+#tools{display:flex;gap:6px;padding:8px 16px;flex-wrap:wrap}#tools button{padding:5px 10px;font-size:14px;color:var(--m)}#tools .on{background:var(--p2);color:var(--t);border-color:#3b4360}
+#cv{display:block;width:100%;height:560px;touch-action:pan-y;cursor:crosshair}#hint{padding:6px 16px 14px;font-size:13px;color:var(--m);min-height:40px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-weight:500;color:var(--m);text-align:left;font-size:12.5px}td,th{padding:8px 10px;border-bottom:1px solid var(--l)}td.n,th.n{text-align:right}
+.pad{padding:12px 16px}.lad{max-width:620px;margin:auto}.lad .row{display:grid;grid-template-columns:1fr 100px 1fr;align-items:center;height:26px;font-size:14px}.lad .p{text-align:center}.lad .q{position:relative;height:22px;line-height:22px;padding:0 8px}.lad .q.b{text-align:right}.lad .q span{position:relative}.lad .q i{position:absolute;top:0;bottom:0;opacity:.28}.b i{right:0;background:var(--g)}.a i{left:0;background:var(--r)}.wall{font-weight:700;color:var(--y)}
+.ev{display:grid;grid-template-columns:64px 1fr;padding:9px 0;border-bottom:1px solid var(--l)}
+.wg{height:560px;border:1px solid var(--l);border-radius:12px;overflow:hidden}.nc{border:1px solid var(--l);border-left:4px solid #5b6075;border-radius:10px;padding:12px 14px;margin:10px 0;max-width:900px}.nc.up{border-left-color:var(--g)}.nc.dn{border-left-color:var(--r)}.nc p{margin:6px 0}.nc a{color:var(--m)}.wn{border:1px solid var(--y);border-radius:10px;padding:10px 14px;margin:0 0 14px;color:var(--y);max-width:1100px}.vd{font-size:20px}.vd b{font-size:26px}.sds{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:1100px}.sd{border:1px solid;border-radius:12px;overflow:hidden}.sd.lg{border-color:#3ecf8e80}.sd.st{border-color:#ef5f6b80}.sh{display:flex;justify-content:space-between;align-items:baseline;padding:12px 16px}.lg .sh{background:#3ecf8e24;color:var(--g)}.st .sh{background:#ef5f6b24;color:var(--r)}.sh b{font-size:34px;line-height:1.1}.sh span{font-size:22px;font-weight:700}.sd ul{list-style:none;margin:0;padding:4px 16px 8px}.sd li{display:flex;gap:12px;padding:9px 0;color:#8f95a8;font-size:16px}.sd li+li{border-top:1px solid #1d2230}.sd li i{font-style:normal;font-weight:700;flex:0 0 40px;white-space:nowrap}.sd li.ok{color:var(--t)}.lg li.ok i{color:var(--g)}.st li.ok i{color:var(--r)}.sd small{display:block;font-size:13px;color:#8f95a8;margin-top:2px}.pi{display:flex;align-items:baseline;gap:14px}.pi b{font-size:52px;line-height:1}.pi span{font-size:20px}.pb{position:relative;height:10px;border-radius:9px;margin:14px 0;max-width:620px;background:linear-gradient(90deg,var(--r) 0 45%,#5b6075 45% 55%,var(--g) 55%)}.pb i{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:3px;background:var(--t)}h3{font-size:16px;margin:20px 0 6px}#pr table{max-width:760px}.fr{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin-bottom:12px}.fr label{display:grid;gap:4px;font-size:12.5px;color:var(--m)}.fr input,.fr select{width:112px;box-sizing:border-box;height:38px;padding:0 10px;font:inherit;font-size:15px;color:var(--t);background:var(--p2);border:1px solid var(--l);border-radius:8px;color-scheme:dark}.fr .w{flex:1 1 260px;max-width:520px}.fr .w input{width:100%}.fr button,#lvl button{height:38px;padding:0 12px;font:inherit;font-size:14px;color:var(--t);background:var(--p2);border:1px solid var(--l);border-radius:8px;cursor:pointer}#lvl button{height:30px;padding:0 9px;margin-left:4px}#po h3{margin:22px 0 4px}#po table{max-width:860px}.pt{display:flex;flex-wrap:wrap;gap:6px 26px;margin:6px 0 4px}.pt div{min-width:92px}.pt b{display:block;font-size:20px}.rs{display:grid;grid-template-columns:76px 1fr;gap:4px 10px;max-width:860px;padding:7px 0;border-bottom:1px solid var(--l)}#lvd{margin-top:18px}summary{cursor:pointer;padding:6px 0}#tvb{height:640px}#vn td:first-child{font-weight:600}#lm{display:inline-flex;gap:6px;align-items:center}#help p{max-width:720px;margin:0 0 12px}
+@media(max-width:640px){.sds{grid-template-columns:1fr}select,input{font-size:16px!important}#cards{display:flex;overflow-x:auto;scrollbar-width:none;padding:8px 16px}#cards .c{flex:0 0 156px}#sum{gap:4px;padding:10px 16px}#tools{flex-wrap:wrap}nav{position:sticky;top:0;background:var(--bg);z-index:5}body{padding-bottom:env(safe-area-inset-bottom)}#sum{grid-template-columns:1fr}#cv{height:470px}.hs{display:none}td,th{padding:8px 6px}}
+</style></head><body><div id="app">
+<header><b>Золото</b><select id="src" aria-label="Биржа"><option value="bn">Binance XAUUSDT</option><option value="bb">Bybit XAUUSDT</option></select><span id="st"><i></i><span>подключение</span></span></header>
+<div id="err" role="alert"></div>
+<section id="sum"><div><div id="price">…</div><div class="m" id="chg"></div></div><div><div id="reg" class="y">…</div><div class="m" id="regd"></div></div><div class="ps" id="ps" style="grid-column:1/-1"></div></section>
+<section id="cards"></section>
+<nav id="nav"><button data-t="ch" class="on">График</button><button data-t="wl">Полки</button><button data-t="bk">Стакан</button><button data-t="po">Анализ</button><button data-t="nw">Новости</button><button data-t="vn">Биржи</button><button data-t="tv">TradingView</button><button data-t="pr">Давление</button><button data-t="ev">События</button><button data-t="help">Как считается</button></nav>
+<section class="tab on" id="ch"><div id="tools"></div><canvas id="cv"></canvas><div id="hint"></div></section>
+<section class="tab" id="wl"><div class="pad m" id="wlh"></div><div class="pad m" style="padding-top:0">Время считается с момента, когда вы открыли терминал: что было в стакане раньше, он не знает. После обновления страницы счёт начинается заново.</div><table><thead><tr><th>Цена</th><th class="hs">Сторона</th><th class="n">Сейчас, унц.</th><th class="n hs">Максимум</th><th class="n hs">Съедено</th><th class="n">Вижу её</th><th class="n">Отбои</th><th>Другие биржи</th><th class="n">Рейтинг</th></tr></thead><tbody id="wt"></tbody></table></section>
+<section class="tab pad" id="bk"><div class="ps" style="justify-content:center;margin-bottom:10px"><span class="m">Шаг цены</span><select id="step"><option>0.1</option><option selected>0.5</option><option>1</option><option>2</option></select><label id="lm"><input type="checkbox" id="all"> все биржи вместе</label></div><p class="m" id="ladn" style="text-align:center;margin:0 0 8px"></p><div class="lad" id="lad"></div></section>
+<section class="tab pad" id="po"><div id="pol"></div>
+<div class="fr" style="margin-top:22px"><label>Цена на вашем графике сейчас<input id="p_my" inputmode="decimal" placeholder="3599,4"></label><button id="p_cal">Сверить</button><span class="m" id="p_off"></span></div></section>
+<section class="tab pad" id="nw"><div id="nwl"></div><h3>Лента и календарь TradingView</h3><p class="m" style="margin:0 0 10px">Обновляются сами. Это отдельные виджеты: прочитать их терминал не может, поэтому в баллы идёт только разбор выше.</p><div class="sds"><div id="nwf" class="wg"></div><div id="nwc" class="wg"></div></div></section>
+<section class="tab pad" id="vn"><div id="vnl"></div></section>
+<section class="tab" id="tv"><div id="tvb"></div><p class="pad m" style="margin:0">Спотовое золото XAUUSD (OANDA) от TradingView, рисовать и менять инструмент можно прямо здесь. Это отдельный виджет: полки терминала на нём не видны, а его цены в расчёты терминала не попадают.</p></section>
+<section class="tab pad" id="pr"><div id="prl"></div></section>
+<section class="tab pad" id="ev"><div id="evl"></div></section>
+<section class="tab pad" id="help">
+<p><b>Источник.</b> Бессрочный фьючерс на золото XAUUSDT на выбранной бирже. Это не спот XAUUSD у вашего брокера: цена может отличаться на несколько долларов. Полки, индекс и график считаются по ней, остальные биржи нужны для сверки.</p>
+<p><b>Полка.</b> Стакан делится на шаги по 1 $. Полкой считается шаг в пределах 1,5% от цены, где объём минимум в 4 раза больше медианы своей стороны, который входит в 6 крупнейших и простоял не меньше 10 секунд. Размер выбирается над графиком: «все» от 2,5 медианы, «крупные» от 4, «самые крупные» от 8. Выбор действует на график, список и события. Анализ всегда берёт полки от 4 медиан. На графике видны до трёх крупнейших полок с каждой стороны, полки с рейтингом ниже 30 бледнее.</p>
+<p><b>Рейтинг от 0 до 100.</b> Время жизни до 35, отбои до 30 (максимум после двух), стабильность объёма до 20, размер до 15. До 50 слабая, от 50 средняя, от 70 сильная. Новая полка без отбоев не получит больше 70. Подход к оценке взят у Liquidar, но числа для золота я подобрал сам, и на истории они не проверены.</p>
+<p><b>Отбой.</b> Цена подошла к полке ближе 0,05%, ушла от неё на 0,15%, и полка осталась на месте.</p>
+<p><b>Что стало с полкой.</b> «Съели»: через неё прошло не меньше половины пропавшего объёма. «Сняли издалека»: заявку убрали, пока цена была далеко, частый признак приманки. «Убрали у самой цены»: сняли при подходе цены без достаточных сделок.</p>
+<p><b>Другие биржи.</b> Терминал сверяет шесть бирж: Binance, Bybit, OKX, Bitget, Gate и Hyperliquid. «2 из 4» значит: уровень виден в стакане четырёх других бирж, и на двух рядом с ним (в пределах 1 $) стоит заявка из самых крупных 15% этой биржи. Разница цен между биржами учтена. Случайно уровень совпадает с одной биржей примерно в 15–30% случаев, поэтому «1 из 4» почти ничего не значит. На рейтинг совпадения не влияют.</p>
+<p><b>Новости.</b> Разбор пишет Claude по открытым источникам несколько раз в будний день, терминал загружает его сам. Балл получает сторона из общего вывода, пока он действует. Если направление неясно или разбор устарел, балла нет ни у кого. За 30 минут до важных данных и час после них терминал предупреждает, что оценка ненадёжна.</p>
+<p><b>Анализ.</b> Десять условий по одному баллу, для шорта и лонга отдельно. Сторона показывается, когда разница от 2 баллов. Снятие и слом ищутся на M5 за 3 часа, тест FVG за последний час. Структура D1 сравнивает два последних максимума и минимума. Фибоначчи строится от максимума до минимума последних 24 часовых свечей. Веса и пороги выбраны вручную, на истории эта сумма баллов не проверена.</p>
+<p><b>VAH, VAL и POC.</b> Границы 70% объёма за 24 часа и цена с наибольшим объёмом. Посчитаны по свечам M5, а не по каждой сделке, поэтому могут отличаться от профиля TradingView на пару долларов.</p>
+<p><b>Зоны разворота.</b> Полки, VAH, VAL, POC, VWAP, PDH, PDL, неснятые свинги H1 и Фибоначчи ближе 0,1% друг к другу собираются в одну зону. «На час»: не дальше средней часовой свечи. «На день»: от одной до пяти таких свечей. Выбирается зона, где совпало больше разных уровней. Проверка на истории: свечи OKX за 12 месяцев, разворотом считается отход на среднюю часовую свечу раньше, чем пробой на столько же.</p>
+<p><b>Индекс давления.</b> 50 плюс вклад пяти частей: стакан (вес 30), дельта за час (25), фандинг (20), открытый интерес (15), ликвидации (10). Показывает, кто сейчас сильнее, а не куда пойдёт цена.</p>
+<p><b>Дельта и CVD.</b> Рыночные покупки минус рыночные продажи. На Binance история есть сразу, на Bybit дельта копится только с момента открытия.</p>
+<p><b>Снятие.</b> Тень вышла за прошлый свинг (3 свечи с каждой стороны), а закрытие вернулось обратно. <b>FVG</b>: разрыв между тенями первой и третьей свечи не меньше 0,3 среднего размаха. На графике видны незакрытые FVG своего таймфрейма, а с рамкой ещё и ближайшие к цене 1ч и 4ч, до трёх каждого. Частично закрытая зона показана остатком. Кнопка «Закрытые FVG» добавляет бледным те, что цена уже прошла полностью, до свечи закрытия.</p>
+<p><b>PDH и PDL.</b> Максимум и минимум прошлого торгового дня, с 17:00 до 17:00 по Нью-Йорку, без выходных и дней, когда COMEX закрыт (Рождество, Новый год, Страстная пятница).</p>
+<p><b>Режим.</b> Прямота хода: чистый ход за 48 свечей делится на весь пройденный путь. От 0,5: тренд. До 0,3 и не меньше двух касаний каждой границы: боковик. Остальное: переход. Состояние должно держаться 2 свечи.</p>
+<p class="m">История полок и событий хранится, пока страница открыта. Время киевское. Это аналитика, а не торговая рекомендация.</p></section>
+</div>
+<script>
+"use strict";
+const $=s=>document.querySelector(s),NF={};
+const f=(x,d=1)=>x==null||!isFinite(x)?"–":(NF[d]??=new Intl.NumberFormat("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d})).format(x);
+const dtf=o=>new Intl.DateTimeFormat("ru-RU",{timeZone:"Europe/Kyiv",...o});
+const T1=dtf({hour:"2-digit",minute:"2-digit"}),T2=dtf({day:"2-digit",month:"2-digit"}),T3=dtf({hour:"2-digit",minute:"2-digit",second:"2-digit"});
+const MS={"5m":3e5,"15m":9e5,"1h":36e5,"4h":144e5,"1d":864e5},RU={"5m":"5м","15m":"15м","1h":"1ч","4h":"4ч","1d":"1д"};
+const BUCKET=1,WALLX=2.5,SIZES={2.5:"все",4:"крупные",8:"самые крупные"},MINAGE=10e3,TOPN=6;
+let SZ=4;try{SZ=+localStorage.getItem("zoloto_size")||4}catch{}if(!SIZES[SZ])SZ=4;
+let gen=0,src="bn",tf="15m",S,O={};// S: выбранная биржа, O: остальные
+const NEAR=.0005,AWAY=.0015; // отбой: подход ближе 0,05% и уход на 0,15%
+const layers={walls:["Полки",true],sweep:["Снятия",true],fvg:["FVG",true],old:["Закрытые FVG",false],pd:["PDH/PDL",true],vwap:["VWAP",true]};
+const fresh=()=>({c:{},bids:new Map(),asks:new Map(),lo:0,hi:0,bookOk:false,price:null,walls:new Map(),ev:[],traded:[],lastTrade:0,lastBook:0,socks:[],liq:[],fund:null,oi:null,tr:[],born:Date.now(),px:null,ttl:1e4,dyn:false});
+
+/* ---------- биржи: обе приводятся к одному виду ---------- */
+const jget=async u=>{const r=await fetch(u);if(!r.ok)throw Error("HTTP "+r.status);return r.json()};
+function sock(T,url,g,onmsg,onopen){let tries=0;const go=()=>{if(g!==gen)return;const w=new WebSocket(url);T.socks.push(w);
+  w.onopen=()=>{tries=0;onopen&&onopen(w)};w.onmessage=e=>{if(g===gen&&e.data!=="pong")onmsg(JSON.parse(e.data),w)};
+  w.onclose=()=>{if(g!==gen)return;T.socks=T.socks.filter(x=>x!==w);T.bookOk=false;setTimeout(go,Math.min(3e4,1e3*2**tries++))}};go()}
+const SRC={
+ bn:{name:"Binance",kl:async(t,n)=>(await jget(`https://fapi.binance.com/fapi/v1/klines?symbol=XAUUSDT&interval=${t}&limit=${n}`)).map(k=>({t:k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[7],b:+k[9]})),
+  start(g,T){let buf=[],last=null,loading=false;
+   const snap=async()=>{if(loading||g!==gen)return;loading=true;T.bookOk=false;last=null;
+     try{const d=await jget("https://fapi.binance.com/fapi/v1/depth?symbol=XAUUSDT&limit=1000");if(g!==gen)return;
+      setBook(T,d.bids,d.asks);const id=d.lastUpdateId;buf=buf.filter(e=>e.u>=id);
+      if(buf.length&&buf[0].U>id){loading=false;buf=[];setTimeout(snap,1500);return}
+      for(const e of buf){if(last!==null&&e.pu!==last){loading=false;buf=[];setTimeout(snap,1500);return}upd(T,e.b,e.a);last=e.u}
+      buf=[];T.bookOk=true;if(T===S)fail("book",null)}catch(e){if(g===gen){if(T===S)fail("book","стакан не загрузился ("+e.message+")");setTimeout(snap,8e3)}}
+     loading=false};
+   sock(T,"wss://fstream.binance.com/public/stream?streams=xauusdt@depth@500ms",g,m=>{const e=m.data;if(!e||e.e!=="depthUpdate")return;
+     if(!T.bookOk){buf.push(e);if(buf.length>400)buf.shift();return}
+     if(last!==null&&e.pu!==last){buf=[e];snap();return}upd(T,e.b,e.a);last=e.u},()=>{buf=[];setTimeout(snap,800)});
+   if(T!==S)sock(T,"wss://fstream.binance.com/market/stream?streams=xauusdt@aggTrade",g,m=>{const d=m.data;if(d&&d.e==="aggTrade")flow(T,+d.p,+d.q,!d.m,d.T)});
+   else sock(T,"wss://fstream.binance.com/market/stream?streams=xauusdt@aggTrade/xauusdt@forceOrder",g,m=>{const d=m.data;if(!d)return;
+     if(d.e==="aggTrade")trade(+d.p,+d.q,!d.m,d.T);
+     else if(d.e==="forceOrder"){const o=d.o,q=+(o.z||o.q);S.liq.push([Date.now(),q,o.S==="SELL"]);log(o.S==="SELL"?"r":"g",`Ликвидация ${o.S==="SELL"?"лонга":"шорта"}: ${f(+(o.z||o.q),2)} унц. по ${f(+(o.ap>0?o.ap:o.p))}`)}},()=>loadK(g))}},
+ bb:{name:"Bybit",kl:async(t,n)=>{const i={"5m":"5","15m":"15","1h":"60","4h":"240","1d":"D"}[t],d=await jget(`https://api.bybit.com/v5/market/kline?category=linear&symbol=XAUUSDT&interval=${i}&limit=${n}`);
+   if(d.retCode)throw Error(d.retMsg);return d.result.list.map(k=>({t:+k[0],o:+k[1],h:+k[2],l:+k[3],c:+k[4],v:+k[5],q:+k[6],b:null})).reverse()},
+  start(g,T){sock(T,"wss://stream.bybit.com/v5/public/linear",g,m=>{
+    if(m.topic==="orderbook.1000.XAUUSDT"){if(m.type==="snapshot"){setBook(T,m.data.b,m.data.a);T.bookOk=true}else if(T.bookOk)upd(T,m.data.b,m.data.a)}
+    else if(m.topic==="publicTrade.XAUUSDT")for(const d of m.data)(T===S?trade:flow.bind(null,T))(+d.p,+d.v,d.S==="Buy",d.T)
+   },w=>{w.send(JSON.stringify({op:"subscribe",args:["orderbook.1000.XAUUSDT","publicTrade.XAUUSDT"]}));if(T===S)loadK(g);
+     const p=setInterval(()=>w.readyState===1?w.send('{"op":"ping"}'):clearInterval(p),2e4)})}},
+ // дальше биржи для сверки: свечей с них терминал не берёт
+ ok:{name:"OKX",start(g,T){T.dyn=true;let mul=.001,last=null;soft(jget("https://www.okx.com/api/v5/public/instruments?instType=SWAP&instId=XAU-USDT-SWAP")).then(d=>{const v=+d?.data?.[0]?.ctVal;if(v>0)mul=v});
+   const oz=a=>a.map(x=>[x[0],x[1]*mul]);
+   sock(T,"wss://ws.okx.com/ws/v5/public",g,(m,w)=>{const d=m.data;if(!d)return;
+    if(m.arg.channel==="books"){const x=d[0];if(m.action==="snapshot"){setBook(T,oz(x.bids),oz(x.asks));T.bookOk=true}else{if(x.prevSeqId!==last){T.bookOk=false;w.close();return}upd(T,oz(x.bids),oz(x.asks))}last=x.seqId}
+    else for(const x of d)flow(T,+x.px,x.sz*mul,x.side==="buy",+x.ts)},
+   w=>{w.send(JSON.stringify({op:"subscribe",args:[{channel:"books",instId:"XAU-USDT-SWAP"},{channel:"trades",instId:"XAU-USDT-SWAP"}]}));beat(w,"ping")})}},
+ bg:{name:"Bitget",start(g,T){T.dyn=true;let last=null;const a=c=>({instType:"USDT-FUTURES",channel:c,instId:"XAUUSDT"});
+   sock(T,"wss://ws.bitget.com/v2/ws/public",g,(m,w)=>{const d=m.data;if(!d)return;
+    if(m.arg.channel==="books"){const x=d[0];if(m.action==="snapshot"){setBook(T,x.bids,x.asks);T.bookOk=true}else{if(x.pseq!==last){T.bookOk=false;w.close();return}upd(T,x.bids,x.asks)}last=x.seq}
+    else if(m.action==="update")for(const x of d)flow(T,+x.price,+x.size,x.side==="buy",+x.ts)},
+   w=>{w.send(JSON.stringify({op:"subscribe",args:[a("books"),a("trade")]}));beat(w,"ping")})}},
+ gt:{name:"Gate",start(g,T){T.dyn=true;let mul=1e-4,last=null;soft(jget("https://api.gateio.ws/api/v4/futures/usdt/contracts/XAU_USDT")).then(d=>{const v=+d?.quanto_multiplier;if(v>0)mul=v});
+   const oz=a=>(a||[]).map(x=>[x[0],x[1]*mul]),msg=(c,e,p)=>JSON.stringify({time:Math.floor(Date.now()/1e3),channel:c,event:e,payload:p});
+   sock(T,"wss://fx-ws.gateio.ws/v4/ws/usdt",g,(m,w)=>{const x=m.result;if(m.event!=="update"||!x)return;
+    if(m.channel==="futures.obu"){if(x.full){setBook(T,oz(x.b),oz(x.a));T.bookOk=true}else{if(x.U!==last+1){T.bookOk=false;w.close();return}upd(T,oz(x.b),oz(x.a))}last=x.u}
+    else if(m.channel==="futures.trades")for(const t of x)flow(T,+t.price,Math.abs(t.size)*mul,t.size>0,t.create_time_ms||t.create_time*1e3)},
+   w=>{w.send(msg("futures.obu","subscribe",["ob.XAU_USDT.400"]));w.send(msg("futures.trades","subscribe",["XAU_USDT"]));beat(w,()=>JSON.stringify({time:Math.floor(Date.now()/1e3),channel:"futures.ping"}))})}},
+ // стакан Hyperliquid приходит уже собранным по 1 $, по 20 шагов на сторону
+ hl:{name:"Hyperliquid",coarse:true,start(g,T){T.dyn=true;T.ttl=6e4;const sub=(w,x)=>w.send(JSON.stringify({method:"subscribe",subscription:{coin:"xyz:GOLD",...x}}));
+   sock(T,"wss://api.hyperliquid.xyz/ws",g,m=>{const d=m.data;
+    if(m.channel==="l2Book"){const z=d.levels.map(l=>l.map(x=>[x.px,x.sz]));setBook(T,z[0],z[1]);T.bookOk=true}
+    else if(m.channel==="activeAssetCtx"){if(+d.ctx.midPx)T.px=+d.ctx.midPx}
+    else if(m.channel==="trades")for(const x of d)flow(T,+x.px,+x.sz,x.side==="B",x.time)},
+   w=>{sub(w,{type:"l2Book",nSigFigs:4});sub(w,{type:"trades"});sub(w,{type:"activeAssetCtx"});beat(w,'{"method":"ping"}')})}}};
+function beat(w,x){const p=setInterval(()=>w.readyState===1?w.send(typeof x==="string"?x:x()):clearInterval(p),2e4)}
+// рыночные сделки каждой биржи по минутам, с момента открытия
+function flow(T,p,q,buy,t){if(t<T.born-2e3)return;const k=Math.floor(t/6e4);let x=T.tr[T.tr.length-1];if(!x||x.k<k){x={k,b:0,s:0};T.tr.push(x);if(T.tr.length>1500)T.tr.shift()}buy?x.b+=q:x.s+=q}
+const flowSum=(T,min)=>{const k=Math.floor(Date.now()/6e4)-min;let b=0,s=0;for(const x of T.tr)if(x.k>k){b+=x.b;s+=x.s}return{b,s}};
+const near3=(o,k)=>Math.max(o.get(k-1)||0,o.get(k)||0,o.get(k+1)||0);
+const live=T=>T&&T.bookOk&&Date.now()-T.lastBook<T.ttl;
+const CONF=.85; // подтверждение: сильнейшие 15% уровней самой биржи, случайных совпадений выходит 15–30%
+function others(){const m=mid(S);if(!m)return[];return Object.entries(O).filter(([,T])=>live(T)).map(([id,T])=>{const m2=mid(T);if(!m2)return null;const sh=m2-m;if(T.dyn){T.lo=Math.min(...T.bids.keys());T.hi=Math.max(...T.asks.keys())}
+  const side=ask=>{const o=new Map();for(const[p,q]of ask?T.asks:T.bids){const x=(p-sh)/BUCKET,k=ask?Math.ceil(x-1e-9):Math.floor(x+1e-9);if(Math.abs(p-m2)<m2*.015)o.set(k,(o.get(k)||0)+q)}
+    const w=[...o.keys()].map(k=>near3(o,k)).sort((x,y)=>x-y);return{o,thr:w[Math.floor(w.length*CONF)]||Infinity}};
+  return{id,name:SRC[id].name,T,sh,lo:T.lo-sh,hi:T.hi-sh,a:side(true),b:side(false)}}).filter(Boolean)}
+const confirms=(v,ask,p)=>{if(p<v.lo||p>v.hi)return null;const z=ask?v.a:v.b;return near3(z.o,Math.round(p/BUCKET))>=z.thr};
+
+/* ---------- состояние рынка ---------- */
+const errs={};function fail(k,m){if(m)errs[k]=m;else delete errs[k];const a=Object.values(errs);$("#err").style.display=a.length?"block":"none";
+  $("#err").textContent=a.length?`${SRC[src].name}: ${a.join("; ")}. Повторяю. Если не проходит, выберите другую биржу вверху.`:""}
+function setBook(T,b,a){T.bids=new Map(b.map(x=>[+x[0],+x[1]]));T.asks=new Map(a.map(x=>[+x[0],+x[1]]));T.lo=Math.min(...T.bids.keys());T.hi=Math.max(...T.asks.keys());T.lastBook=Date.now()}
+const mid=T=>T&&T.bookOk&&T.px?T.px:T&&T.bookOk&&T.bids.size&&T.asks.size?(Math.max(...T.bids.keys())+Math.min(...T.asks.keys()))/2:null;
+function upd(T,b,a){for(const[m,x]of[[T.bids,b],[T.asks,a]])for(const[p,q]of x)+q?m.set(+p,+q):m.delete(+p);T.lastBook=Date.now()}
+function trade(p,q,buy,t){flow(S,p,q,buy,t);S.price=p;S.lastTrade=Date.now();
+  for(const k in S.c){const a=S.c[k],s=Math.floor(t/MS[k])*MS[k];let x=a[a.length-1];if(!x||s<x.t)continue;
+    if(s>x.t){x={t:s,o:p,h:p,l:p,c:p,v:0,q:0,b:0,seen:1};a.push(x);if(a.length>1200)a.shift()}
+    x.h=Math.max(x.h,p);x.l=Math.min(x.l,p);x.c=p;x.v+=q;x.q+=p*q;if(x.b!=null&&buy)x.b+=q}
+  const w=S.walls.get((buy?"a":"b")+bk(p,buy));if(w)w.eaten+=q}
+const bk=(p,ask)=>ask?Math.ceil(p/BUCKET-1e-9)*BUCKET:Math.floor(p/BUCKET+1e-9)*BUCKET;
+async function loadK(g){try{const need=[...new Set([tf,"5m","1h","4h","1d"])];
+  await Promise.all(need.map(async t=>{const n=await SRC[src].kl(t,t==="5m"?600:500);if(g!==gen)return;
+    const old=new Map((S.c[t]||[]).map(x=>[x.t,x]));for(const x of n){const o=old.get(x.t);if(x.b==null&&o&&o.seen){x.b=o.b;x.v=o.v;x.seen=1}}
+    S.c[t]=n;if(S.price==null)S.price=n[n.length-1].c}));if(g===gen){fail("k",null);dirty=true}}catch(e){if(g===gen)fail("k","свечи не загрузились ("+e.message+")")}}
+function log(c,x){S.ev.unshift({t:Date.now(),c,x});S.ev.length>200&&S.ev.pop()}
+function bucketize(m,ask,step){const o=new Map();for(const[p,q]of m){const k=ask?Math.ceil(p/step-1e-9):Math.floor(p/step+1e-9);o.set(k,(o.get(k)||0)+q)}return o}
+const med=a=>{a=[...a].sort((x,y)=>x-y);return a.length?a[a.length>>1]:0};
+function scanWalls(){if(!S.bookOk||S.price==null)return;const now=Date.now(),pr=S.price,vs=others();
+  for(const ask of[false,true]){const s=ask?"a":"b",m=bucketize(ask?S.asks:S.bids,ask,BUCKET),near=[...m].filter(([k])=>Math.abs(k*BUCKET-pr)<pr*.015),sz=near.map(x=>x[1]).sort((x,y)=>y-x);
+    const cov=near.filter(([k])=>k*BUCKET>=S.lo&&k*BUCKET<=S.hi).map(x=>x[1]),base=med(cov.length>4?cov:sz);if(!base)continue;const top=sz[TOPN-1]||0,thr=base*WALLX;
+    for(const[k,q]of near){const p=k*BUCKET,id=s+p;if(!S.walls.has(id)&&q>=thr&&q>=top)S.walls.set(id,{p,ask,t:now,q,max:q,eaten:0,thr,said:false,bn:0,inz:false,avg:q,dev:0,yes:[],of:0})}
+    for(const[id,w]of S.walls){if(w.ask!==ask)continue;const k=Math.round(w.p/BUCKET),q=m.get(k)||0;w.q=q;w.thr=thr;w.max=Math.max(w.max,q);w.big=q>=base*SZ*(w.big===SZ?.7:1)?SZ:0;
+      w.dev+=(Math.abs(q-w.avg)/(w.avg||1)-w.dev)*.03;w.avg+=(q-w.avg)*.03;
+      w.yes=[];w.of=0;for(const v of vs){const c=confirms(v,ask,w.p);if(c!==null)w.of++;if(c)w.yes.push(v.name)}
+      const d=(ask?w.p-pr:pr-w.p)/pr;if(d<=NEAR)w.inz=true;else if(w.inz&&d>=AWAY){w.inz=false;if(w.said){w.bn++;log(ask?"r":"g",`Отбой от полки ${f(w.p,0)}: цена подошла и ушла, полка стоит (${w.bn})`)}}
+      if(now-w.t>=MINAGE&&!w.said&&w.big){w.said=true;log(ask?"r":"g",`Новая полка ${ask?"продавца":"покупателя"} ${f(w.p,0)}: ${f(q,1)} унц.`)}
+      if(q<w.max*.35||q<thr*.5){if(w.said){const h=`Полку ${f(w.p,0)} `,z=`было ${f(w.max,1)} унц., проторговано ${f(w.eaten,1)}, рейтинг ${w.r||0}`;
+          log("y",w.eaten>=(w.max-q)*.5?h+`съели: ${z}`:Math.abs(d)<=NEAR*2||d<0?h+`убрали у самой цены: ${z}`:h+`сняли издалека, похоже на приманку: ${z}`)}
+        S.walls.delete(id)}else w.r=rate(w)}}}
+// рейтинг из четырёх частей: время 35, отбои 30, стабильность 20, размер 15
+const parts=w=>({t:35*(1-Math.exp(-(Date.now()-w.t)/3e5)),b:w.bn>1?30:w.bn*18,s:20*Math.max(0,1-w.dev*2)*Math.min(1,(Date.now()-w.t)/6e4),z:15*Math.min(1,w.q/w.thr/3)});
+const rate=w=>{const x=parts(w);return Math.round(x.t+x.b+x.s+x.z)};
+const goodWalls=()=>[...S.walls.values()].filter(w=>w.said&&w.big===SZ).sort((a,b)=>rate(b)-rate(a));
+/* ---------- фандинг, открытый интерес, индекс давления ---------- */
+const soft=p=>p.catch(()=>null);
+async function loadX(g){const T=S;try{if(src==="bn"){const[p,h,o]=await Promise.all([soft(jget("https://fapi.binance.com/fapi/v1/premiumIndex?symbol=XAUUSDT")),soft(jget("https://fapi.binance.com/fapi/v1/fundingRate?symbol=XAUUSDT&limit=60")),soft(jget("https://fapi.binance.com/futures/data/openInterestHist?symbol=XAUUSDT&period=1h&limit=25"))]);
+      const w=(h||[]).filter(x=>x.fundingTime>Date.now()-6048e5).map(x=>+x.fundingRate);T.fund=p?{now:+p.lastFundingRate,norm:w.length?w.reduce((a,b)=>a+b)/w.length:null}:null;T.oi=o&&o.length>1?+o[o.length-1].sumOpenInterest/+o[0].sumOpenInterest-1:null}
+    else{const B="https://api.bybit.com/v5/market/",q="category=linear&symbol=XAUUSDT",[p,h,o]=await Promise.all([soft(jget(B+"tickers?"+q)),soft(jget(B+"funding/history?"+q+"&limit=60")),soft(jget(B+"open-interest?"+q+"&intervalTime=1h&limit=25"))]);
+      const w=(h?.result?.list||[]).filter(x=>+x.fundingRateTimestamp>Date.now()-6048e5).map(x=>+x.fundingRate),l=o?.result?.list||[],k=p?.result?.list?.[0];T.fund=k?{now:+k.fundingRate,norm:w.length?w.reduce((a,b)=>a+b)/w.length:null}:null;T.oi=l.length>1?+l[0].openInterest/+l[l.length-1].openInterest-1:null}}
+  catch(e){T.fund=T.oi=null}}
+function bidShare(T,lim=.01){const p=mid(T);if(!p)return null;const c=Math.min(lim,(p-T.lo)/p,(T.hi-p)/p);if(!(c>0))return null;let b=0,a=0;for(const[x,q]of T.bids)if(x>=p*(1-c))b+=q;for(const[x,q]of T.asks)if(x<=p*(1+c))a+=q;return a+b?{v:100*b/(a+b),c:c*100,b,a}:null}
+const cl=x=>Math.max(-1,Math.min(1,x));
+function pressure(){const now=Date.now(),b=bidShare(S),d=share(S.c["5m"],36e5),fu=S.fund,rows=[],h=S.c["5m"]&&S.c["5m"].filter(x=>x.t>=now-864e5),ch=h&&h.length?S.price/h[0].o-1:null;S.liq=S.liq.filter(x=>x[0]>now-36e5);let L=0,Z=0;for(const x of S.liq)x[2]?L+=x[1]:Z+=x[1];
+  rows.push(["Стакан"+(b?` ±${f(b.c,2)}%`:""),30,b?cl((b.v-50)/10):null,b?`${f(b.v,0)}% заявок на покупку`:""]);
+  rows.push(["Дельта за час",25,d==null?null:cl((d-50)/10),d==null?"":`${f(d,0)}% рыночных покупок`]);
+  rows.push(["Фандинг против нормы за 7 дней",20,fu&&fu.norm!=null?cl((fu.now-fu.norm)/2e-4):null,fu&&fu.norm!=null?`${f(fu.now*100,4)}% при норме ${f(fu.norm*100,4)}%`:""]);
+  rows.push(["Открытый интерес за сутки",15,S.oi!=null&&ch!=null?(S.oi>0?Math.sign(ch)*cl(S.oi/.05):0):null,S.oi!=null?`${S.oi>=0?"+":"−"}${f(Math.abs(S.oi)*100,1)}%`:""]);
+  rows.push(["Ликвидации за час",10,src!=="bn"?null:L+Z?cl((Z-L)/(L+Z))*Math.min(1,(L+Z)/50):0,src!=="bn"?"":`лонги ${f(L,1)}, шорты ${f(Z,1)} унц. с момента открытия`]);
+  const v=50+.5*rows.reduce((s,r)=>s+r[1]*(r[2]||0),0);return{v,rows,t:ch!=null&&ch>=.01&&v<45?"Цена растёт против продаж":ch!=null&&ch<=-.01&&v>55?"Цена падает против покупок":"",z:v<25?"Сильно продают":v<45?"Продают":v<=55?"Паритет":v<75?"Покупают":"Сильно покупают",cov:rows.reduce((s,r)=>s+(r[2]==null?0:r[1]),0),ch}}
+/* ---------- расчёты по свечам ---------- */
+const nyF=new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",year:"numeric",month:"numeric",day:"numeric",weekday:"short",hour:"numeric",hourCycle:"h23"});
+function nyDay(t){const o=Object.fromEntries(nyF.formatToParts(t+7*36e5).map(x=>[x.type,x.value]));return{k:`${o.year}-${o.month}-${o.day}`,wk:o.weekday==="Sat"||o.weekday==="Sun"}}
+// дни, когда COMEX закрыт полностью: Новый год, Страстная пятница, Рождество
+function hol(k){const[y,m,d]=k.split('-').map(Number);if((m===1&&d===1)||(m===12&&d===25))return true;const a=y%19,b=y/100|0,c=y%100,h=(19*a+b-(b/4|0)-((b-((b+8)/25|0)+1)/3|0)+15)%30,l=(32+2*(b%4)+2*(c/4|0)-h-c%4)%7,q=(a+11*h+22*l)/451|0,z=h+l-7*q+114,e=new Date(Date.UTC(y,(z/31|0)-1,z%31+1-2));return e.getUTCMonth()+1===m&&e.getUTCDate()===d}
+function pdLevels(){const a=S.c["1h"];if(!a||!a.length)return null;const d=new Map();for(const x of a){const n=nyDay(x.t);if(n.wk||hol(n.k))continue;const o=d.get(n.k);o?(o.h=Math.max(o.h,x.h),o.l=Math.min(o.l,x.l)):d.set(n.k,{h:x.h,l:x.l})}
+  const cur=nyDay(Date.now()),ks=[...d.keys()].filter(k=>k!==cur.k);if(!ks.length)return null;const k=ks[ks.length-1],q=k.split('-');return{...d.get(k),day:q[2].padStart(2,'0')+'.'+q[1].padStart(2,'0')}}
+function analyse(a){const sw=[],fv=[],H=[],L=[];let atr=0;const n=a.length;for(const x of a.slice(-100))atr+=x.h-x.l;atr/=Math.min(100,n)||1;
+  for(let i=0;i<n;i++){const x=a[i],j=i-3;const live=i===n-1;
+    if(!live){for(const[arr,up]of[[H,1],[L,0]])for(let z=arr.length-1;z>=0;z--){const p=arr[z];if(up?x.h>p.p:x.l<p.p){if(up?x.c<p.p:x.c>p.p)sw.push({i,up,p:p.p});arr.splice(z,1)}}}
+    if(j>=3&&!live){let h=1,l=1;for(let q=j-3;q<=j+3;q++)if(q!==j){if(a[q].h>=a[j].h)h=0;if(a[q].l<=a[j].l)l=0}
+      if(h&&!a.slice(j+1,i+1).some(y=>y.h>a[j].h))H.push({p:a[j].h,i:j});if(l)L.push({p:a[j].l,i:j})}
+    if(i>=2&&!live){const p=a[i-2],u=x.l-p.h>atr*.3?1:p.l-x.h>atr*.3?0:-1;if(u>=0){const lo=u?p.h:x.h,hi=u?x.l:p.l;fv.push({t:a[i-1].t,up:u,lo,hi,lo0:lo,hi0:hi})}}}
+  // цена съедает зону с ближнего края; дошла до дальнего края: зона закрыта, ct это время закрывшей свечи
+  const at=new Map(a.map((x,i)=>[x.t,i]));
+  for(const z of fv)for(let i=at.get(z.t)+2;i<n;i++){if(z.up?a[i].l<=z.lo:a[i].h>=z.hi){z.ct=a[i].t;break}if(z.up)z.hi=Math.min(z.hi,a[i].l);else z.lo=Math.max(z.lo,a[i].h)}
+  return{sw,fv:fv.filter(z=>!z.ct),done:fv.filter(z=>z.ct),H,L}}
+// зоны для графика: свой таймфрейм плюс 1ч и 4ч, если они старше; старших не больше трёх ближайших к цене
+function fvgView(a,lo,hi,t0,t1){const out=[],p=S.price??a[a.length-1].c,far=z=>Math.max(z.lo-p,p-z.hi,0);
+  for(const T of["4h","1h",tf]){if(T===tf?out.some(z=>z.T===T):MS[T]<=MS[tf])continue;const own=T===tf,c=S.c[T];if(!c||!c.length)continue;const A=own?AN:cached("fv"+T,c,analyse);
+    if(layers.fvg[1]){const o=A.fv.filter(z=>z.hi>lo&&z.lo<hi&&z.t<=t1);out.push(...(own?o.slice(-6):o.sort((x,y)=>far(x)-far(y)).slice(0,3)).map(z=>({...z,T})))}
+    if(layers.old[1])out.push(...(A.done||[]).filter(z=>z.hi0>lo&&z.lo0<hi&&z.t<=t1&&z.ct>=t0).slice(own?-6:-3).map(z=>({...z,T,lo:z.lo0,hi:z.hi0,old:1})))}
+  return out}
+let AN={sw:[],fv:[],done:[]},dirty=true,known=null;
+function reanalyse(){const a=S.c[tf];if(!a||!a.length)return;const k=src+tf+a[a.length-1].t+a.length;if(!dirty&&k===known)return;
+  const prev=known;known=k;dirty=false;AN=analyse(a);const l=AN.sw[AN.sw.length-1];
+  if(prev&&prev.startsWith(src+tf)&&l&&l.i===a.length-2){const s=`${RU[tf]}: снятие ${l.up?"максимума":"минимума"} ${f(l.p)}, закрытие вернулось`;if(!S.ev.some(e=>e.x===s))log("y",s)}}
+function share(a,ms){if(!a)return null;let b=0,v=0;const from=Date.now()-ms;for(const x of a)if(x.t+3e5>from){if(x.b==null)continue;b+=x.b;v+=x.v}return v?100*b/v:null}
+
+/* ---------- отрисовка ---------- */
+let view={n:innerWidth<640?55:90,off:0},cross=null;
+const cv=$("#cv"),X=cv.getContext("2d");
+function draw(){const a=S.c[tf],W=cv.clientWidth,Hh=cv.clientHeight,d=devicePixelRatio||1;if(W<150)return;if(cv.width!==Math.round(W*d)||cv.height!==Math.round(Hh*d)){cv.width=Math.round(W*d);cv.height=Math.round(Hh*d)}
+  X.setTransform(d,0,0,d,0,0);X.clearRect(0,0,W,Hh);X.font="12px system-ui,sans-serif";X.textBaseline="middle";
+  if(!a||!a.length){X.fillStyle="#8f95a8";X.fillText("Жду свечи…",20,30);return}
+  const R=74,PW=W-R,DH=110,PH=Hh-DH-26,n=Math.min(view.n,a.length);view.off=Math.max(0,Math.min(view.off,a.length-n));
+  const i0=a.length-n-view.off,vis=a.slice(i0,i0+n),cw=PW/(n+4),xx=i=>(i-i0+.5)*cw;
+  let lo=Math.min(...vis.map(x=>x.l)),hi=Math.max(...vis.map(x=>x.h));const pad=Math.max((hi-lo)*.12,1);lo-=pad;hi+=pad;const y=p=>8+(hi-p)/(hi-lo)*(PH-16);
+  const inn=p=>p>lo&&p<hi;
+  const idx=t=>{const k=a.findIndex(x=>x.t>=t);return k<0?a.length:k},boxes=[];
+  const zs=fvgView(a,lo,hi,vis[0].t,vis[vis.length-1].t).map(z=>{const x0=Math.max(0,xx(idx(z.t)));let x1=PW;
+    if(z.old){let k=idx(z.ct);while(k<a.length-1&&!(z.up?a[k].l<=z.lo:a[k].h>=z.hi))k++;x1=Math.min(PW,xx(k)+cw/2)}
+    return{...z,x0,x1,y0:Math.max(8,y(z.hi)),y1:Math.min(PH-8,y(z.lo))}});
+  for(const z of zs){const c=z.up?"#3ecf8e":"#ef5f6b",h=Math.max(1,z.y1-z.y0);if(z.x1<=z.x0)continue;X.fillStyle=c+(z.old?"14":"2e");X.fillRect(z.x0,z.y0,z.x1-z.x0,h);if(z.T!==tf&&!z.old){X.strokeStyle=c+"99";X.lineWidth=1;X.strokeRect(z.x0+.5,z.y0+.5,z.x1-z.x0,h)}}
+  // подписи после свечей и без наложения: занятое место сдвигает подпись вправо
+  const fvgLabels=()=>{X.textAlign="left";for(const z of[...zs].sort((p,q)=>(p.old||0)-(q.old||0))){if(z.x1<=z.x0)continue;const s="FVG "+RU[z.T],w=X.measureText(s).width+8,m=(z.y0+z.y1)/2;let x=z.x0+4;for(let k=0;k<12;k++){const b=boxes.find(b=>Math.abs(b.m-m)<15&&x<b.x+b.w&&b.x<x+w);if(!b)break;x=b.x+b.w+2}
+    if(z.old&&x>z.x0+4&&x+w>z.x1)continue;    if(x+w>PW-130&&z.x0+w<PW-130||x+w>PW)continue;boxes.push({x,w,m});if(!z.old){X.fillStyle="#0a0c12b3";X.fillRect(x-2,m-8,w-2,16)}X.fillStyle=(z.up?"#3ecf8e":"#ef5f6b")+(z.old?"80":"");X.fillText(s,x,m)}};
+  X.strokeStyle="#232837";X.lineWidth=1;X.beginPath();X.moveTo(PW+.5,0);X.lineTo(PW+.5,Hh);X.moveTo(0,PH+.5);X.lineTo(W,PH+.5);X.stroke();
+  const tags=[];const hl=(p,c,w,dash,label)=>{if(!inn(p))return;X.strokeStyle=c;X.lineWidth=w;X.setLineDash(dash||[]);X.beginPath();X.moveTo(0,y(p));X.lineTo(PW,y(p));X.stroke();X.setLineDash([]);tags.push({p,c,label})};
+  const gw=layers.walls[1]?goodWalls():[],big=k=>gw.filter(w=>w.ask===k).sort((x,y)=>y.q-x.q),ws=gw.length?[...big(true).slice(0,3),...big(false).slice(0,3)]:[];const wm=Math.max(1,...ws.map(w=>w.q));
+  for(const w of ws)hl(w.p,(w.ask?"#ef5f6b":"#3ecf8e")+(rate(w)<30?"99":""),1+3*w.q/wm,null,`${f(w.q,0)} унц · ${rate(w)}`);
+  if(layers.pd[1]){const pd=pdLevels();if(pd){hl(pd.h,"#f5b04c",1,[6,4],"PDH");hl(pd.l,"#f5b04c",1,[6,4],"PDL")}}
+  if(layers.vwap[1]){const v=vwap();if(v)hl(v,"#a78bfa",1,[2,3],"VWAP 24ч")}
+  for(let k=0;k<vis.length;k++){const c=vis[k],x=xx(i0+k),up=c.c>=c.o;X.fillStyle=X.strokeStyle=up?"#3ecf8e":"#ef5f6b";X.lineWidth=1;X.beginPath();X.moveTo(x,y(c.h));X.lineTo(x,y(c.l));X.stroke();const t=y(Math.max(c.o,c.c)),b=y(Math.min(c.o,c.c)),bw=Math.max(1,cw*.65);X.fillRect(x-bw/2,t,bw,Math.max(1,b-t))}
+  fvgLabels();
+  if(layers.sweep[1]){X.strokeStyle="#f5b04c";X.lineWidth=2;const seen=new Set();for(const s of AN.sw){if(s.i<i0||s.i>=i0+n||seen.has(s.i+"_"+s.up))continue;seen.add(s.i+"_"+s.up);X.beginPath();X.arc(xx(s.i),s.up?y(a[s.i].h)-7:y(a[s.i].l)+7,4,0,7);X.stroke()}}
+  const pr=S.price;X.textAlign="center";const used=[];const lab=(p,c,fg,fill)=>{const yy=y(p);if(used.some(u=>Math.abs(u-yy)<19))return;used.push(yy);X.fillStyle=fill;X.strokeStyle=c;X.lineWidth=1;X.beginPath();X.roundRect(PW+4,yy-9,R-8,18,4);X.fill();X.stroke();X.fillStyle=fg;X.fillText(f(p),PW+R/2,yy)};
+  if(pr&&inn(pr)){X.setLineDash([2,4]);X.strokeStyle="#cfd3e0";X.beginPath();X.moveTo(0,y(pr));X.lineTo(PW,y(pr));X.stroke();X.setLineDash([]);lab(pr,"#eceef5","#0a0c12","#eceef5")}
+  const ly=[];X.textAlign="right";for(const t of tags){lab2(t)}X.textAlign="center";for(const t of tags)lab(t.p,t.c,t.c,"#12151f");
+  function lab2(t){const yy=y(t.p)-9;if(ly.some(u=>Math.abs(u-yy)<14))return;ly.push(yy);const w=X.measureText(t.label).width;X.fillStyle="#0a0c12d9";X.fillRect(PW-w-12,yy-7,w+8,14);X.fillStyle=t.c;X.fillText(t.label,PW-8,yy)}
+  for(let g=0;g<6;g++){const p=lo+(hi-lo)*(g+.5)/6,yy=y(p);if(used.some(u=>Math.abs(u-yy)<19))continue;X.fillStyle="#8f95a8";X.fillText(f(p),PW+R/2,yy)}
+  for(const up of[1,0]){ws.filter(w=>up?w.p>=hi:w.p<=lo).sort((m,k)=>Math.abs(m.p-pr)-Math.abs(k.p-pr)).slice(0,2).forEach((w,k)=>{const s=`${up?"▲":"▼"} ${f(w.p,0)} · ${f(w.q,0)} унц · ${up?"+":"−"}${f(Math.abs(w.p-pr),1)} $`,tw=X.measureText(s).width,yy=up?14+k*22:PH-14-k*22;X.fillStyle="#0a0c12e6";X.strokeStyle=w.ask?"#ef5f6b":"#3ecf8e";X.lineWidth=1;X.beginPath();X.roundRect(8,yy-9,tw+14,18,5);X.fill();X.stroke();X.textAlign="left";X.fillStyle=X.strokeStyle;X.fillText(s,15,yy)})}
+  // дельта и CVD
+  const top=PH+6,mid=top+DH/2,ds=vis.map(c=>c.b==null?null:2*c.b-c.v),dm=Math.max(1e-9,...ds.map(x=>Math.abs(x||0)));let cum=0;const cu=ds.map(x=>x==null?null:(cum+=x));const vs=cu.filter(x=>x!=null),c0=Math.min(0,...vs),c1=Math.max(0,...vs);
+  ds.forEach((v,k)=>{if(v==null)return;X.fillStyle=v>=0?"#3ecf8e99":"#ef5f6b99";const h=Math.abs(v)/dm*(DH/2-10);X.fillRect(xx(i0+k)-Math.max(1,cw*.65)/2,v>=0?mid-h:mid,Math.max(1,cw*.65),h)});
+  X.strokeStyle="#a78bfa";X.lineWidth=1.6;X.beginPath();let pen=0;cu.forEach((v,k)=>{if(v==null){pen=0;return}const yy=top+DH-10-(v-c0)/((c1-c0)||1)*(DH-26);pen?X.lineTo(xx(i0+k),yy):X.moveTo(xx(i0+k),yy);pen=1});X.stroke();
+  X.textAlign="left";X.fillStyle="#8f95a8";X.fillText("Дельта",8,top+6);X.fillStyle="#a78bfa";X.fillText(vs.length?`CVD на экране ${cum>=0?"+":"−"}${f(Math.abs(cum),0)} унц`:"CVD копится с момента открытия",62,top+6);
+  X.textAlign="center";X.fillStyle="#8f95a8";const st=Math.ceil(90/cw);for(let k=Math.floor(st/2);k<n;k+=st){const t=vis[k].t;X.fillText(MS[tf]>=864e5?T2.format(t):T2.format(t)+" "+T1.format(t),Math.max(42,Math.min(PW-42,xx(i0+k))),Hh-9)}
+  if(layers.walls[1]&&!ws.length){X.textAlign="left";X.fillStyle="#8f95a8";X.fillText(S.bookOk?`Сейчас полок размера «${SIZES[SZ]}» нет. Размер меняется над графиком`:"Полки появятся, когда загрузится стакан",10,PH-12)}
+  if(cross){const k=Math.max(0,Math.min(n-1,Math.floor(cross.x/cw))),c=vis[k];X.strokeStyle="#8f95a8";X.setLineDash([3,3]);X.lineWidth=1;X.beginPath();X.moveTo(xx(i0+k),0);X.lineTo(xx(i0+k),Hh-20);X.stroke();X.setLineDash([]);
+    $("#hint").textContent=`${T2.format(c.t)} ${T1.format(c.t)} · откр. ${f(c.o)} · макс. ${f(c.h)} · мин. ${f(c.l)} · закр. ${f(c.c)} · объём ${f(c.v,1)}${c.b==null?"":" · дельта "+f(2*c.b-c.v,1)}`}
+  else $("#hint").textContent="Жёлтый круг: тень сняла свинг, закрытие вернулось. У полки указаны объём и рейтинг. График можно двигать и менять масштаб.";X.textAlign="left"}
+function regime(){const a=S.c[tf];if(!a||a.length<51)return null;const one=e=>{const z=a.slice(e-49,e);let path=0;for(let i=1;i<49;i++)path+=Math.abs(z[i].c-z[i-1].c);const net=z[48].c-z[0].c,er=path?Math.abs(net)/path:0,w=z.slice(1),h=Math.max(...w.map(x=>x.h)),l=Math.min(...w.map(x=>x.l)),k=(h-l)*.2;
+    let up=0,dn=0,q=0;for(const x of w){if(x.h>=h-k&&q!==1){up++;q=1}else if(x.l<=l+k&&q!==-1){dn++;q=-1}else if(x.h<h-k*2&&x.l>l+k*2)q=0}
+    return{er,h,l,up,dn,s:er>=.5?(net>0?"u":"d"):er<=.3&&up>1&&dn>1?"b":"p"}};
+  const x=one(a.length-1),y=one(a.length-2),s=x.s===y.s?x.s:"p";return{...x,box:s==="b",n:{u:"Тренд вверх",d:"Тренд вниз",b:"Боковик",p:"Переход"}[s],c:{u:"g",d:"r",b:"y",p:"m"}[s]}}
+function vwap(){const a=S.c["5m"];if(!a)return null;let v=0,q=0;const from=Date.now()-864e5;for(const x of a)if(x.t>=from){v+=x.v;q+=x.q}return v?q/v:null}
+const put=(el,h)=>{if(el._h!==h){el.innerHTML=h;el._h=h}};
+function ago(ms){const m=ms/6e4;return m<1?Math.round(ms/1e3)+" с":m<60?Math.round(m)+" мин":f(m/60,1)+" ч"}
+const tip=w=>{const x=parts(w);return`время ${f(x.t,0)}/35, отбои ${f(x.b,0)}/30, стабильность ${f(x.s,0)}/20, размер ${f(x.z,0)}/15`};
+function verdict(g,p){if(!S.bookOk)return"Жду стакан.";const b=g.filter(w=>!w.ask).sort((x,y)=>y.p-x.p)[0],a=g.filter(w=>w.ask).sort((x,y)=>x.p-y.p)[0];if(!a&&!b)return`Полок размера «${SIZES[SZ]}» сейчас нет. Размер меняется над графиком.`;
+  const n=w=>`${f(w.p,0)} (${f(w.q,0)} унц., рейтинг ${rate(w)})`;return(b?`Снизу ближайшая полка ${n(b)}. `:"Снизу полок нет. ")+(a?`Сверху ближайшая ${n(a)}. `:"Сверху полок нет. ")+(a&&b?`Цена ближе к ${p-b.p<a.p-p?"поддержке":"сопротивлению"}.`:"")}
+function ui(){const now=Date.now(),p=S.price,m5=S.c["5m"];
+  const bookFresh=S.bookOk&&now-S.lastBook<1e4,st=$("#st");st.className=bookFresh?"ok":S.lastBook||S.lastTrade?"bad":"";st.lastChild.textContent=bookFresh?"стакан вживую":S.lastBook?"стакан устарел, переподключаюсь":"подключение";
+  if(p!=null)$("#price").textContent=f(p,2)+" $";
+  if(m5&&m5.length&&p!=null){const d=m5.filter(x=>x.t>=now-864e5);if(d.length){const h=Math.max(...d.map(x=>x.h)),l=Math.min(...d.map(x=>x.l)),o=d[0].o,ch=(p/o-1)*100,vw=vwap();
+    put($("#chg"),`<span class="${ch>=0?"g":"r"}">${ch>=0?"+":"−"}${f(Math.abs(ch),2)}%</span> за 24 часа`);
+    const pd=pdLevels(),dv=vw?(p/vw-1)*100:null;
+    put($("#cards"),`<div class="c"><div>К VWAP 24ч</div><b class="${dv>=0?"g":"r"}">${dv>=0?"+":"−"}${f(Math.abs(dv),2)}%</b><div>VWAP ${f(vw)}</div></div>
+     <div class="c"><div>Место в диапазоне 24ч</div><b>${h>l?f((p-l)/(h-l)*100,0):"–"}%</b><div>${f(l)} – ${f(h)}</div></div>
+     <div class="c"><div>Индекс давления</div><b>${f(pressure().v,0)} из 100</b><div>${pressure().t||pressure().z}</div></div>
+     <div class="c"><div>Прошлый торговый день${pd?`, ${pd.day}`:""}</div><b>${pd?(p>pd.h?"выше PDH":p<pd.l?"ниже PDL":"внутри"):"–"}</b><div>${pd?f(pd.l)+" – "+f(pd.h):""}</div></div>`)}
+   const cov=S.bookOk?Math.min(.01,(p-S.lo)/p,(S.hi-p)/p):0;let b=0,a=0;if(cov>0){for(const[x,q]of S.bids)if(x>=p*(1-cov))b+=q;for(const[x,q]of S.asks)if(x<=p*(1+cov))a+=q}
+   const B=(n,v)=>`<span><span class="m">${n}</span>${v==null?" –":`<span class="bar"><i style="width:${v}%"></i></span><span class="g">${f(v,0)}</span> / <span class="r">${f(100-v,0)}</span>`}</span>`;
+   put($("#ps"),`<span><span class="g">Покупатели</span> / <span class="r">продавцы</span></span>`+B("5м",share(m5,3e5))+B("1ч",share(m5,36e5))+B("24ч",share(m5,864e5))+B(`стакан ±${f(cov*100,2)}%`,a+b?100*b/(a+b):null))}
+  const R=regime();if(R){$("#reg").textContent=R.n;$("#reg").className=R.c;$("#regd").textContent=`${f(R.l)} – ${f(R.h)} · 48 свечей ${RU[tf]} · прямота хода ${f(R.er,2)}${R.box?` · касаний: верх ${R.up}, низ ${R.dn}`:""}`}
+  const P=pressure();
+  const g=goodWalls();$("#wlh").textContent=verdict(g,p);
+  if($("#wl").classList.contains("on"))put($("#wt"),g.map(w=>`<tr><td><b class="${w.ask?"r":"g"}">${f(w.p,0)}</b> <span class="m">${p?(w.p>=p?"+":"−")+f(Math.abs(w.p-p),1)+" $":""}</span></td><td class="hs ${w.ask?"r":"g"}">${w.ask?"продавцы":"покупатели"}</td><td class="n">${f(w.q,1)}</td><td class="n hs">${f(w.max,1)}</td><td class="n hs">${f(w.eaten,1)}</td><td class="n">${ago(now-w.t)}</td><td class="n">${w.bn}</td><td class="${w.yes.length?"g":"m"}" title="${w.yes.join(", ")||"не подтверждена"}">${w.of?`${w.yes.length} из ${w.of}`:"–"}</td><td class="n" title="${tip(w)}"><b class="${rate(w)>=70?"g":rate(w)>=50?"":"m"}">${rate(w)}</b></td></tr>`).join(""));
+  if($("#bk").classList.contains("on")&&S.bookOk){const s=+$("#step").value,dg=s<1?1:0,vs=$("#all").checked?others().filter(v=>s>=1||!SRC[v.id].coarse):[],mix=k=>{const m=new Map(S[k]);for(const v of vs)for(const[p,q]of v.T[k]){const x=+(p-v.sh).toFixed(4);m.set(x,(m.get(x)||0)+q)}return m},A=[...bucketize(mix("asks"),true,s)].sort((x,y)=>x[0]-y[0]).slice(0,14),Bd=[...bucketize(mix("bids"),false,s)].sort((x,y)=>y[0]-x[0]).slice(0,14),full=vs.filter(v=>v.hi>=p+14*s&&v.lo<=p-14*s).length,mx=Math.max(...A.map(x=>x[1]),...Bd.map(x=>x[1])),md=med([...A,...Bd].map(x=>x[1]));
+    const row=([k,q],ask)=>`<div class="row"><div class="q b">${ask?"":`<i style="width:${q/mx*100}%"></i><span class="${q>md*4?"wall":""}">${f(q,2)}</span>`}</div><div class="p ${ask?"r":"g"}">${f(k*s,dg)}</div><div class="q a">${ask?`<i style="width:${q/mx*100}%"></i><span class="${q>md*4?"wall":""}">${f(q,2)}</span>`:""}</div></div>`;
+    $("#ladn").textContent=$("#all").checked?`Сумма: ${[SRC[src].name,...vs.map(v=>v.name)].join(", ")}. Цены приведены к ${SRC[src].name}.${s<1&&live(O.hl)?" Hyperliquid виден с шага 1 $.":""}${full<vs.length?" На дальних уровнях данные есть не у всех бирж.":""}`:"";
+    put($("#lad"),`<div class="row m"><div class="q b">Покупка, унц.</div><div class="p">Цена</div><div class="q a">Продажа, унц.</div></div>`+A.reverse().map(x=>row(x,true)).join("")+`<div class="row"><div></div><b class="p">${f(p,2)}</b><div></div></div>`+Bd.map(x=>row(x,false)).join(""))}
+  if($("#pr").classList.contains("on")){
+    put($("#prl"),`<div class="pi"><b class="${P.v>55?"g":P.v<45?"r":"y"}">${f(P.v,0)}</b><span>${P.t||P.z}</span></div><div class="pb"><i style="left:${Math.max(0,Math.min(100,P.v))}%"></i></div><p class="m">0: сильно продают, 100: сильно покупают.${P.cov<100?` Данные есть по ${P.cov} из 100 единиц веса, остальное считается нейтральным.`:""}</p>
+      <table><thead><tr><th>Что</th><th>Значение</th><th class="n">Вклад</th><th class="n">Вес</th></tr></thead><tbody>${P.rows.map(r=>`<tr><td>${r[0]}</td><td class="m">${r[2]==null?"нет данных":r[3]}</td><td class="n ${r[2]>0?"g":r[2]<0?"r":"m"}">${r[2]==null?"–":(r[2]>=0?"+":"−")+f(Math.abs(r[2]*r[1]/2),1)}</td><td class="n">${r[1]}</td></tr>`).join("")}</tbody></table>
+      <p class="m">Индекс считается по ${SRC[src].name}. Сверка с остальными биржами во вкладке «Биржи».</p>`)}
+  if($("#po").classList.contains("on"))posTab();if($("#nw").classList.contains("on"))newsTab();
+  if($("#vn").classList.contains("on"))venues();
+  if($("#ev").classList.contains("on"))put($("#evl"),S.ev.length?S.ev.map(e=>`<div class="ev"><span class="m">${T3.format(e.t).slice(0,5)}</span><span class="${e.c}">${e.x}</span></div>`).join(""):`<span class="m">Событий пока нет. Здесь появятся новые полки, снятые и съеденные полки, снятия ликвидности и ликвидации (только Binance).</span>`)}
+function venues(){const m=mid(S),all=[[src,S],...Object.entries(O)],B=v=>`<span class="bar"><i style="width:${v}%"></i></span>`;let up=0,dn=0,n=0,tb=0,ts=0;
+  const rows=all.map(([id,T])=>{const ok=live(T),x=ok?bidShare(T,.0025):null,m2=ok?mid(T):null,a=flowSum(T,5),h=flowSum(T,60),d=h.b-h.s;tb+=h.b;ts+=h.s;if(x){n++;x.v>55?up++:x.v<45&&dn++}
+   return`<tr><td>${SRC[id].name}${id===src?' <span class="m">выбрана</span>':""}</td><td class="n">${m2?f(m2,2):'<span class="m">нет связи</span>'}</td><td class="n hs m">${m2&&m&&id!==src?(m2>=m?"+":"−")+f(Math.abs(m2-m),2):""}</td><td>${x?`${B(x.v)} ${f(x.v,0)}%`:"–"}</td><td class="n hs">${x?f(x.a+x.b,0):"–"}</td><td class="n hs">${a.b+a.s?f(100*a.b/(a.b+a.s),0)+"%":"–"}</td><td class="n ${d>0?"g":d<0?"r":"m"}">${h.b+h.s?(d>=0?"+":"−")+f(Math.abs(d),0):"–"}</td><td class="n hs">${f(h.b+h.s,0)}</td></tr>`}).join("");
+  const age=Math.min(60,Math.max(1,Math.round((Date.now()-S.born)/6e4)));
+  put($("#vnl"),`<p style="margin-top:0">${n<2?"Жду стаканы бирж.":up>=n*.6?`Покупатели сильнее в стакане на ${up} из ${n} бирж.`:dn>=n*.6?`Продавцы сильнее в стакане на ${dn} из ${n} бирж.`:`Биржи не согласны: покупатели сильнее на ${up}, продавцы на ${dn} из ${n}.`}${tb+ts?` По сделкам вместе: ${f(100*tb/(tb+ts),0)}% рыночных покупок за ${age} мин.`:""}</p>
+   <table><thead><tr><th>Биржа</th><th class="n">Цена</th><th class="n hs">Разница, $</th><th>Покупка в стакане</th><th class="n hs">Стакан, унц.</th><th class="n hs">Покупки 5 мин</th><th class="n">Дельта, унц.</th><th class="n hs">Сделки, унц.</th></tr></thead><tbody>${rows}</tbody></table>
+   <p class="m">Стакан берётся в пределах 0,25% от цены. Дельта и сделки: за последний час, но не раньше открытия терминала. Цены немного отличаются, потому что контракты разные. Биржи повторяют друг друга, поэтому одинаковая картина на всех шести не равна шести независимым подтверждениям.</p>`)}
+function tview(){const b=$("#tvb");if(b.firstChild)return;const c=document.createElement("div"),w=document.createElement("div"),k=document.createElement("script");c.className="tradingview-widget-container";c.style.height="100%";w.className="tradingview-widget-container__widget";w.style.height="100%";
+  k.src="https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";k.async=true;k.onerror=()=>{b.innerHTML='<p class="pad r">График TradingView не загрузился. Проверьте интернет или блокировщик рекламы и откройте вкладку ещё раз.</p>';setTimeout(()=>b.innerHTML="",15e3)};
+  k.textContent=JSON.stringify({autosize:true,symbol:"OANDA:XAUUSD",interval:{"5m":"5","15m":"15","1h":"60","4h":"240","1d":"D"}[tf],timezone:"Europe/Kiev",theme:"dark",style:"1",locale:"ru",allow_symbol_change:true,hide_side_toolbar:false,withdateranges:true,save_image:false,calendar:false,support_host:"https://www.tradingview.com"});
+  c.append(w,k);b.append(c)}
+/* ---------- вкладка «Анализ»: 10 условий по одному баллу и зоны возможного разворота ---------- */
+const num=x=>{const v=parseFloat(String(x).replace(/[\s\u00a0\u202f]/g,"").replace(",","."));return isFinite(v)?v:null};
+let CAL=null;try{CAL=JSON.parse(localStorage.getItem("zoloto_plan")||"{}").cal||null}catch{}
+// Разница цен хранится относительно OKX, если он на связи: тогда она не ломается при смене биржи.
+// Начальное значение: скриншот TVC:GOLD 28.12 в 10:34 (3599,9 против 3605,6 на OKX).
+const CAL0={ref:"ok",d:-5.7,t:Date.UTC(2026,11,28,8,34),init:1},refT=id=>id===src?S:O[id];
+function pOff(){const c=CAL||CAL0,m=mid(S)??S.price,x=c.ref===src?m:live(refT(c.ref))?mid(refT(c.ref)):null;return m==null||x==null?null:{o:x+c.d-m,c}}
+let calErr="";$("#p_cal").onclick=()=>{const v=num($("#p_my").value),m=mid(S)??S.price;calErr="";if(!v||m==null)calErr="Впишите цену с вашего графика.";else{const ok=live(O.ok),b=ok?mid(O.ok):m;if(Math.abs(v-b)>b*.02)calErr="Цена отличается больше чем на 2%, проверьте число.";else{CAL={ref:ok?"ok":src,d:v-b,t:Date.now()};$("#p_my").value="";try{localStorage.setItem("zoloto_plan",JSON.stringify({cal:CAL}))}catch{}}}ui()};
+const memo={};const cached=(k,a,fn)=>{const id=src+a.length+"_"+(a.length?a[a.length-1].t:0);if(memo[k]?.id!==id)memo[k]={id,v:fn(a)};return memo[k].v};
+function swings(a){const H=[],L=[];for(let j=3;j<a.length-4;j++){let h=1,l=1;for(let q=j-3;q<=j+3;q++)if(q!==j){if(a[q].h>=a[j].h)h=0;if(a[q].l<=a[j].l)l=0}if(h)H.push({i:j,p:a[j].h});if(l)L.push({i:j,p:a[j].l})}return{H,L}}
+function struct(a){const{H,L}=swings(a);if(H.length<2||L.length<2)return null;const[h1,h2]=H.slice(-2),[l1,l2]=L.slice(-2),u=h2.p>h1.p,v=l2.p>l1.p;return{d:u&&v?1:!u&&!v?-1:0,h1:h1.p,h2:h2.p,l1:l1.p,l2:l2.p}}
+function fib(a,n){const z=a.slice(-n);if(z.length<n)return null;let H=z[0],L=z[0];for(const x of z){if(x.h>H.h)H=x;if(x.l<L.l)L=x}if(H===L)return null;return{d:H.t<L.t?-1:1,hi:H.h,lo:L.l,ht:H.t,lt:L.t}}
+const fibP=(F,k)=>F.d<0?F.lo+(F.hi-F.lo)*k:F.hi-(F.hi-F.lo)*k;
+const atr=(a,n)=>{const z=a.slice(-n-1,-1);return z.reduce((s,x)=>s+x.h-x.l,0)/z.length};
+// последнее снятие на M5 за 3 часа, не отменённое закрытием за тенью
+function lastSweep(a){const A=cached("a5",a,analyse);for(const s of A.sw.filter(x=>a[x.i].t>Date.now()-108e5).reverse()){const e=s.up?a[s.i].h:a[s.i].l;if(!a.slice(s.i+1,-1).some(x=>s.up?x.c>e:x.c<e))return{d:s.up?-1:1,p:s.p,t:a[s.i].t}}return null}
+// последний слом на M5 за 3 часа: закрытие за последним подтверждённым свингом
+function lastBreak(a){const W=cached("s5",a,swings);let h=null,l=null,o=null,x=0,y=0;for(let i=0;i<a.length-1;i++){while(x<W.H.length&&W.H[x].i+3<=i-1)h=W.H[x++];while(y<W.L.length&&W.L[y].i+3<=i-1)l=W.L[y++];if(h&&a[i].c>h.p){o={d:1,p:h.p,t:a[i].t};h=null}if(l&&a[i].c<l.p){o={d:-1,p:l.p,t:a[i].t};l=null}}return o&&o.t>Date.now()-108e5?o:null}
+// тест FVG M5: первое касание зоны (не старше 12 часов) за последний час, без закрытия за её дальний край
+function fvgTest(a){const m=atr(a,100),n=a.length;let o=null;for(let i=Math.max(2,n-146);i<n-1;i++){const p=a[i-2],x=a[i],u=x.l-p.h>m*.3?1:p.l-x.h>m*.3?-1:0;if(!u)continue;const lo=u>0?p.h:x.h,hi=u>0?x.l:p.l;let t=null,bad=false;for(let j=i+1;j<n;j++){if(!t&&(u>0?a[j].l<=hi:a[j].h>=lo))t=a[j].t;if(j<n-1&&(u>0?a[j].c<lo:a[j].c>hi)){bad=true;break}}if(t&&!bad&&t>Date.now()-39e5&&(!o||t>=o.t))o={d:u,lo,hi,t}}return o}
+function profile(a){const z=a.filter(x=>x.t>=Date.now()-864e5),m=new Map();let V=0;for(const x of z){const i=Math.floor(x.l),j=Math.floor(x.h),q=x.v/(j-i+1);for(let k=i;k<=j;k++)m.set(k,(m.get(k)||0)+q);V+=x.v}if(z.length<100||!V)return null;
+  let poc=0,b=-1;for(const[k,q]of m)if(q>b){b=q;poc=k}let l=poc,h=poc,s=b;while(s<V*.7){const u=m.get(h+1)||0,w=m.get(l-1)||0;if(!u&&!w)break;if(u>=w){h++;s+=u}else{l--;s+=w}}return{poc:poc+.5,vah:h+1,val:l}}
+// нерабочие дни Лондона
+const UKH=new Set(["2026-12-25","2026-12-28","2027-01-01","2027-03-26","2027-03-29","2027-05-03","2027-05-31","2027-08-30","2027-12-27","2027-12-28"]);
+function session(){const h=(z,n=Date.now())=>+new Intl.DateTimeFormat("en-US",{timeZone:z,hour:"numeric",hourCycle:"h23"}).format(n),wd=new Date(Date.now()).getUTCDay(),l=h("Europe/London"),n=h("America/New_York");if(wd===0||wd===6)return{n:"выходной"};const uk=UKH.has(new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/London"}).format(Date.now())),L=l>=8&&l<17&&!uk,N=n>=8&&n<17;return{on:L||N,hot:n>=8&&n<12,n:L&&N?"Лондон и Нью-Йорк вместе":L?"Лондон":N?"Нью-Йорк":"Азия или перерыв",uk}}
+function levels(){const h=S.c["1h"],m5=S.c["5m"],p=S.price,out=[];if(!h||h.length<60||!m5||p==null)return out;const A=cached("a1",h,analyse),add=(k,n,x)=>x&&out.push({k,n,p:x});
+  A.H.filter(x=>x.p>p).sort((a,b)=>a.p-b.p).slice(0,3).forEach(x=>add("sw","неснятый максимум H1 от "+T2.format(h[x.i].t)+" "+T1.format(h[x.i].t),x.p));A.L.filter(x=>x.p<p).sort((a,b)=>b.p-a.p).slice(0,3).forEach(x=>add("sw","неснятый минимум H1 от "+T2.format(h[x.i].t)+" "+T1.format(h[x.i].t),x.p));
+  const pd=pdLevels();if(pd){add("pdh","PDH "+pd.day,pd.h);add("pdl","PDL "+pd.day,pd.l)}const F=fib(h,24);if(F)for(const k of[.5,.618,.786])add("f"+k,"Фибоначчи "+f(k*100,1)+"%",fibP(F,k));add("vw","VWAP",vwap());
+  const pf=cached("pf",m5,profile);if(pf){add("vah","VAH",pf.vah);add("poc","POC",pf.poc);add("val","VAL",pf.val)}
+  for(const ask of[true,false])bigWalls().filter(w=>w.ask===ask&&(ask?w.p>p:w.p<p)).sort((a,b)=>b.q-a.q).slice(0,3).forEach(w=>add("wall",`полка ${ask?"продавца":"покупателя"} ${f(w.q,0)} унц.`,w.p));return out.sort((a,b)=>a.p-b.p)}
+// уровни ближе 0,1% друг к другу собираются в зону; выбирается та, где совпало больше разных уровней, при равенстве ближняя
+function zones(){const p=S.price,h=S.c["1h"],L=levels();if(!L.length)return null;const R=atr(h,24),C=[];for(const x of L){const c=C[C.length-1];if(c&&x.p-c[0].p<=p*.001&&(x.p>p)===(c[0].p>p))c.push(x);else C.push([x])}
+  const z=C.map(c=>({c:c.reduce((s,x)=>s+x.p,0)/c.length,lo:c[0].p,hi:c[c.length-1].p,n:new Set(c.map(x=>x.k)).size,t:c.map(x=>x.n)})),pick=(s,a,b)=>z.filter(x=>s*(x.c-p)>a*R&&s*(x.c-p)<=b*R).sort((x,y)=>y.n-x.n||Math.abs(x.c-p)-Math.abs(y.c-p))[0];
+  return{R,hu:pick(1,.15,1),hd:pick(-1,.15,1),du:pick(1,1,5),dd:pick(-1,1,5)}}
+/* ---------- новости: разбор пишется отдельно и загружается из таблицы, терминал его только показывает ---------- */
+const NURL="https://rzizryfiqpzroylybbuj.supabase.co/rest/v1/news_analysis?select=body,updated_at&order=date.desc&limit=1",NKEY="sb_publishable_B8Elk3a3XOsjdJUBnV2RHw_YhtQDd7P";
+let NEWS=null,nErr=null;
+async function loadN(){try{const r=await fetch(NURL,{headers:{apikey:NKEY},signal:AbortSignal.timeout(1e4)});if(!r.ok)throw new Error("HTTP "+r.status);const d=await r.json();NEWS=d[0]&&d[0].body&&d[0].body.overall?d[0].body:null;nErr=null}catch(e){nErr=e.message}ui()}
+const esc=x=>String(x??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),EF={support:["поддерживает золото","g","up",1],pressure:["давит на золото","r","dn",-1],unclear:["неясно","y","",0]},ef=x=>EF[x]||EF.unclear;
+const when=t=>{const m=Math.max(1,Math.round((t-Date.now())/6e4)),h=m/60|0;return h>=48?`через ${Math.round(h/24)} дн.`:h?`через ${h} ч ${m%60} мин`:`через ${m} мин`};
+const evs=()=>(NEWS&&Array.isArray(NEWS.items)?NEWS.items:[]).filter(x=>x.type==="event"&&x.time&&x.importance>=2).map(x=>({...x,ms:Date.parse(x.time)})).filter(x=>x.ms).sort((a,b)=>a.ms-b.ms);
+// балл даёт только действующий разбор; если после него уже вышли важные данные без цифр, он считается устаревшим
+function newsState(){if(!NEWS)return{d:0,t:nErr?"Разбор новостей не загрузился.":"Разбора новостей пока нет.",old:true};const n=Date.now(),up=Date.parse(NEWS.updated_at),vu=Date.parse(NEWS.valid_until),o=ef(NEWS.overall.effect);
+  const out=evs().find(x=>x.ms>up&&x.ms<=n&&!x.actual),old=!(n<vu)||!!out;return{old,d:old?0:o[3],t:old?`Разбор от ${T2.format(up)} ${T1.format(up)} устарел${out?`: уже вышло «${esc(out.title)}»`:""}. Балл никому.`:`Вывод от ${T1.format(up)}: ${o[0]}. Действует до ${T1.format(vu)}.`}}
+// за 30 минут до важных данных и час после них оценка ненадёжна
+function newsWarn(){const n=Date.now(),z=evs(),a=z.find(x=>n>x.ms-18e5&&n<x.ms+36e5),b=z.find(x=>x.ms>n);if(a)return`<div class="wn"><b>Оценка сейчас ненадёжна.</b> ${a.ms>n?`${when(a.ms)[0].toUpperCase()+when(a.ms).slice(1)} выйдет`:`В ${T1.format(a.ms)} вышло`}: ${esc(a.title)}. Цена может резко пойти в любую сторону.</div>`;
+  return b?`<p class="m" style="margin:0 0 12px">Ближайшее событие: <span style="color:var(--t)">${esc(b.title)}</span>, ${T2.format(b.ms)} в ${T1.format(b.ms)}, ${when(b.ms)}.</p>`:""}
+function newsTab(){if(!NEWS){put($("#nwl"),`<p class="${nErr?"r":"m"}">${nErr?`Разбор не загрузился (${esc(nErr)}). Терминал попробует снова через 5 минут.`:"Загружаю разбор…"}</p>`);return}
+  const o=ef(NEWS.overall.effect),st=newsState(),up=Date.parse(NEWS.updated_at),it=Array.isArray(NEWS.items)?NEWS.items:[],src=x=>/^https:\/\//.test(x.source_url||"")?`<a href="${esc(x.source_url)}" target="_blank" rel="noopener noreferrer">${esc(x.source_name||"источник")}</a>`:esc(x.source_name),tm=x=>{const t=Date.parse(x.time);return t?`${T2.format(t)} ${T1.format(t)}`:"время не указано"};
+  const card=x=>{const e=ef(x.effect),ev=x.type==="event";return`<div class="nc ${e[2]}"><b>${esc(x.title)}</b> · <span class="${e[1]}">${ev&&!x.actual?"ещё не вышло":e[0]}</span>${x.importance>=3?' · <span class="y">важное</span>':""}<p>${esc(x.fact)}</p>${ev&&(x.forecast||x.previous||x.actual)?`<p class="m">Прогноз: ${esc(x.forecast||"нет")}. Прошлое: ${esc(x.previous||"нет")}. Факт: ${esc(x.actual||"ещё нет")}.</p>`:""}<p><span class="m">Вывод:</span> ${esc(x.why)}</p><small class="m">${tm(x)} · ${src(x)}</small></div>`};
+  const by=(a,b)=>(b.importance||0)-(a.importance||0),tt=x=>Date.parse(x.time)||9e15;
+  put($("#nwl"),`${newsWarn()}<div class="vd">Новостной фон: <b class="${st.old?"y":o[1]}">${st.old?"вывод устарел":o[0]}</b></div><p class="m" style="margin:4px 0 8px">Обновлено ${T2.format(up)} в ${T1.format(up)}. ${st.old?"Ждём новый разбор, балл по новостям никому не идёт.":`Действует до ${T1.format(Date.parse(NEWS.valid_until))}.`}${nErr?" Последняя попытка обновить не удалась.":""}</p><p style="max-width:900px">${esc(NEWS.overall.summary)}</p>
+   <h3>Что произошло и как это влияет</h3>${it.filter(x=>x.type!=="event").sort(by).map(card).join("")}<h3>Что выйдет дальше</h3>${it.filter(x=>x.type==="event").sort((a,b)=>tt(a)-tt(b)).map(card).join("")||'<p class="m">Событий в разборе нет.</p>'}`)}
+function newsW(){for(const[id,n,c]of[["nwf","timeline",{feedMode:"symbol",symbol:"OANDA:XAUUSD",displayMode:"regular"}],["nwc","events",{importanceFilter:"0,1",countryFilter:"us"}]]){const b=$("#"+id);if(b.firstChild)continue;const k=document.createElement("script"),w=document.createElement("div"),q=document.createElement("div");q.className="tradingview-widget-container";q.style.height="100%";w.className="tradingview-widget-container__widget";w.style.height="100%";k.src=`https://s3.tradingview.com/external-embedding/embed-widget-${n}.js`;k.async=true;k.onerror=()=>{b.textContent="Виджет TradingView не загрузился.";setTimeout(()=>b.textContent="",15e3)};k.textContent=JSON.stringify({...c,colorTheme:"dark",isTransparent:true,locale:"ru",width:"100%",height:"100%"});q.append(w,k);b.append(q)}}
+// фразы пунктов: [лонг есть, лонг нет, шорт есть, шорт нет]
+const SAY={"Снятие ликвидности":["Цена сняла минимум и вернулась вверх","Минимум не снимали","Цена сняла максимум и вернулась вниз","Максимум не снимали"],
+"Тест FVG":["Цена проверила разрыв (FVG) снизу, и он держит","Снизу нет проверенного разрыва (FVG)","Цена проверила разрыв (FVG) сверху, и он держит","Сверху нет проверенного разрыва (FVG)"],
+"Слом структуры на M5":["На 5 минутах структура сломалась вверх","На 5 минутах нет слома вверх","На 5 минутах структура сломалась вниз","На 5 минутах нет слома вниз"],
+"Крупный продавец или покупатель":["Рядом крупный покупатель, он больше продавца","Крупного покупателя с перевесом рядом нет","Рядом крупный продавец, он больше покупателя","Крупного продавца с перевесом рядом нет"],
+"Тренд на D1":["На дневном графике рост","На дневном графике нет роста","На дневном графике падение","На дневном графике нет падения"],
+"Откат к 0,618":["Цена откатила вниз в зону Фибоначчи","Отката вниз в зону Фибоначчи нет","Цена откатила вверх в зону Фибоначчи","Отката вверх в зону Фибоначчи нет"],
+"Цена у VAH или VAL":["Цена у нижней границы объёма (VAL)","Цена не у нижней границы объёма (VAL)","Цена у верхней границы объёма (VAH)","Цена не у верхней границы объёма (VAH)"],
+"Новости":["Новости поддерживают золото","Новости сейчас не за рост","Новости давят на золото","Новости сейчас не за падение"],
+"Дельта и CVD":["Покупают больше, чем продают","Покупатели сейчас не сильнее","Продают больше, чем покупают","Продавцы сейчас не сильнее"],
+"Сессия Лондона или Нью-Йорка":["Открыт Лондон или Нью-Йорк","Лондон и Нью-Йорк закрыты","Открыт Лондон или Нью-Йорк","Лондон и Нью-Йорк закрыты"]};
+// крупная полка для анализа: от 4 медиан стороны, не зависит от выбора размера над графиком
+const bigWalls=()=>[...S.walls.values()].filter(w=>w.said&&w.q*2.5>=w.thr*4);
+const topLevel=ask=>{const m=[...bucketize(ask?S.asks:S.bids,ask,BUCKET)].map(([k,q])=>({p:k*BUCKET,q})).filter(x=>Math.abs(x.p-S.price)<S.price*.01).sort((a,b)=>b.q-a.q);return m[0]};
+function points(o){const m5=S.c["5m"],h=S.c["1h"],D=S.c["1d"],p=S.price,Q=[];if(!m5||!h||!D||m5.length<300||h.length<60||D.length<20||p==null)return null;
+  const my=x=>f(x+o,1),W=d=>d>0?"вверх":"вниз",add=(g,n,d,t)=>Q.push({n,s:d<0||d===2?1:0,l:d===1||d===2?1:0,t,say:SAY[n]});
+  const sw=lastSweep(m5);add("ICT","Снятие ликвидности",sw?sw.d:0,sw?`В ${T1.format(sw.t)} снят ${sw.d<0?"максимум":"минимум"} ${my(sw.p)}, закрытие вернулось обратно.`:"За последние 3 часа на M5 действующего снятия нет.");
+  const fz=fvgTest(m5);add("ICT","Тест FVG",fz?fz.d:0,fz?`FVG M5 ${W(fz.d)} ${my(fz.lo)} – ${my(fz.hi)} протестирован в ${T1.format(fz.t)} и держит.`:"За последний час цена не тестировала ни одного FVG M5, который удержался.");
+  const br=lastBreak(m5);add("ICT","Слом структуры на M5",br?br.d:0,br?`Последний слом ${W(br.d)}: в ${T1.format(br.t)} закрытие ${br.d>0?"выше":"ниже"} ${my(br.p)}.`:"За последние 3 часа слома не было.");
+  // у стороны без крупной полки берём её самый большой обычный уровень: пустота сама по себе балла не даёт
+  const gw=bigWalls().filter(w=>Math.abs(w.p-p)<p*.01),big=k=>gw.filter(w=>w.ask===k).sort((a,b)=>b.q-a.q)[0],wa=big(true),wb=big(false),ta=wa||topLevel(true),tb=wb||topLevel(false),wn=(w,b,n)=>w?`${n} ${my(w.p)}: ${f(w.q,0)} унц${b?"":", не крупная"}`:`${n}: нет данных`;
+  add("Стакан","Крупный продавец или покупатель",!ta||!tb?0:wa&&ta.q>=tb.q*1.5?-1:wb&&tb.q>=ta.q*1.5?1:0,`${wn(ta,wa,"Продавец")}; ${wn(tb,wb,"покупатель")}. Нужен перевес в 1,5 раза.`);
+  const st=cached("stD",D,struct);add("Теханализ","Тренд на D1",st?st.d:0,st?`Структура ${st.d?W(st.d):"смешанная"}: максимумы ${my(st.h1)} и ${my(st.h2)}, минимумы ${my(st.l1)} и ${my(st.l2)}.`:"Мало данных.");
+  const F=fib(h,24);if(F){const k=F.d<0?(p-F.lo)/(F.hi-F.lo):(F.hi-p)/(F.hi-F.lo),a=fibP(F,.618),b=fibP(F,.786);add("Фибоначчи","Откат к 0,618",k>=.618&&k<=.786?F.d:0,`Импульс за сутки ${W(F.d)}, ${my(F.d<0?F.hi:F.lo)} → ${my(F.d<0?F.lo:F.hi)}. Откат сейчас ${f(k*100,0)}%, нужна зона 61,8–78,6%: ${my(Math.min(a,b))} – ${my(Math.max(a,b))}.`)}else add("Фибоначчи","Откат к 0,618",0,"Импульс за сутки не определён.");
+  const pf=cached("pf",m5,profile),tl=p*.001;if(pf){const u=Math.abs(p-pf.vah),d=Math.abs(p-pf.val);add("Объёмы","Цена у VAH или VAL",u<=tl&&u<=d?-1:d<=tl?1:0,`VAH ${my(pf.vah)}, VAL ${my(pf.val)}, сейчас ${my(p)}. ${u<=tl||d<=tl?"Цена у границы "+(u<=d?"VAH.":"VAL."):`До ближайшей ${f(Math.min(u,d),1)} $, нужно не больше ${f(tl,1)} $.`}`)}else add("Объёмы","Цена у VAH или VAL",0,"Мало данных для профиля.");
+  const nw=newsState();add("Новости","Новости",nw.d,nw.t);
+  const sh=share(m5,36e5),z=m5.filter(x=>x.t>=Date.now()-108e5&&x.b!=null),cv=z.reduce((q,x)=>q+2*x.b-x.v,0),ok=sh!=null&&z.length>5;add("Объёмы","Дельта и CVD",ok?(sh<50&&cv<0?-1:sh>50&&cv>0?1:0):0,ok?`За час ${f(sh,1)}% рыночных покупок, CVD за 3 часа ${cv>=0?"+":"−"}${f(Math.abs(cv),0)} унц. ${(sh<50)===(cv<0)?"":"Показатели смотрят в разные стороны."}`:"Дельта ещё не накопилась.");
+  const se=session();add("Время","Сессия Лондона или Нью-Йорка",se.on?2:0,`Сейчас: ${se.n}. ${se.uk?"Лондон сегодня закрыт, праздник. ":""}${se.hot?"Это самое подвижное окно дня.":"Самое подвижное окно обычно 15:00–19:00 по Киеву."}${se.on?" Балл получают обе стороны.":""}`);return Q}
+function posTab(){const x=pOff(),c=x&&x.c,o=x&&x.o,old=c&&Date.now()-c.t>72e5;$("#p_off").className=calErr?"r":old?"y":"m";$("#p_off").textContent=calErr||(o==null?"Жду цены бирж.":`Все цены на вкладке в шкале вашего графика: он ${o>=0?"выше":"ниже"} ${SRC[src].name} на ${f(Math.abs(o),1)} $. Сверено ${T2.format(c.t)} в ${T1.format(c.t)}${c.init?" по вашему скриншоту TVC:GOLD":""}.${old?" Прошло больше 2 часов, сверьте заново.":""}`);
+  const Q=o==null?null:points(o);if(!Q){put($("#pol"),'<p class="m">Собираю данные, обычно это несколько секунд.</p>');return}
+  const a=Q.reduce((n,q)=>n+q.s,0),b=Q.reduce((n,q)=>n+q.l,0),d=Math.abs(a-b)<2?0:a>b?-1:1,Z=zones(),my=x=>f(x+o,1);
+  const zr=(n,z)=>`<tr><td style="white-space:nowrap">${n}</td><td class="n" style="white-space:nowrap"><b>${z?(z.hi-z.lo<.5?my(z.c):my(z.lo)+" – "+my(z.hi)):"–"}</b></td><td class="m">${z?`${f(Math.abs(z.c-S.price),1)} $ от цены. ${z.t.join(", ")}`:"подходящих уровней нет"}</td></tr>`;
+  const side=(name,k,c,sum,q0)=>`<div class="sd ${c}"><div class="sh"><b>${name}</b><span>${sum} из 10</span></div><ul>${[...Q].sort((x,y)=>y[k]-x[k]).map(q=>`<li class="${q[k]?"ok":""}"><i>${q[k]?"✓ +1":"0"}</i><div>${q.say[q0+(q[k]?0:1)]}<small>${q.t}</small></div></li>`).join("")}</ul></div>`;
+  put($("#pol"),`${newsWarn()}<div class="vd">Сейчас: <b class="${d<0?"r":d>0?"g":"y"}">${d<0?"больше за ШОРТ":d>0?"больше за ЛОНГ":"нет перевеса"}</b></div><p class="m" style="margin:4px 0 14px">${d?"":"Перевес считается от 2 баллов разницы. "}Баллы показывают, сколько условий совпало. Это не вероятность прибыли и не сигнал на вход.</p>
+   <div class="sds">${side("ЛОНГ","l","lg",b,0)}${side("ШОРТ","s","st",a,2)}</div>
+   <h3>Откуда возможен разворот</h3>${Z?`<table><tbody>${zr("На час, сверху",Z.hu)}${zr("На час, снизу",Z.hd)}${zr("На день, сверху",Z.du)}${zr("На день, снизу",Z.dd)}</tbody></table>
+   <p class="m" style="max-width:860px">Это места, где стоит ждать реакции, а не прогноз. На истории за год такие зоны не лучше случайной цены: на час разворот был в 49% случаев против 47% у случайных уровней, на день в 47% против 45%. Полки в эту проверку не вошли, их истории пока нет.</p>`:'<p class="m">Собираю уровни.</p>'}`)}
+function tools(){$("#tools").innerHTML=Object.keys(MS).map(k=>`<button data-tf="${k}" class="${k===tf?"on":""}">${RU[k]}</button>`).join("")+`<span style="width:10px"></span>`+Object.entries(layers).map(([k,v])=>`<button data-l="${k}" aria-pressed="${v[1]}" class="${v[1]?"on":""}">${v[0]}</button>`).join("")+`<label class="m" style="display:inline-flex;gap:6px;align-items:center;font-size:14px">Размер полок<select id="sz" style="height:32px;padding-top:0;padding-bottom:0">${Object.entries(SIZES).map(([k,n])=>`<option value="${k}" ${+k===SZ?"selected":""}>${n}</option>`).join("")}</select></label>`}
+$("#tools").addEventListener("change",e=>{if(e.target.id!=="sz")return;SZ=+e.target.value;try{localStorage.setItem("zoloto_size",SZ)}catch{}scanWalls();ui();draw()});
+$("#tools").onclick=e=>{const b=e.target.closest("button");if(!b)return;if(b.dataset.tf){tf=b.dataset.tf;view.off=0;cross=null;AN={sw:[],fv:[],done:[]};dirty=true;loadK(gen)}else layers[b.dataset.l][1]=!layers[b.dataset.l][1];tools();draw()};
+$("#nav").onclick=e=>{const b=e.target.closest("button");if(!b)return;document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));document.querySelectorAll(".tab").forEach(x=>x.classList.toggle("on",x.id===b.dataset.t));if(b.dataset.t==="tv")tview();if(b.dataset.t==="nw"){loadN();newsW()}ui();draw()};
+const ptr=new Map();let pinch=0;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.offsetX,o:view.off,x0:e.offsetX});pinch=0};
+cv.onpointermove=e=>{const s=ptr.get(e.pointerId),cw=(cv.clientWidth-74)/(view.n+4);if(s){s.x=e.offsetX;if(ptr.size===2){const[a,b]=[...ptr.values()],d=Math.abs(a.x-b.x);if(pinch&&d>10)zoom(pinch/d);pinch=d}else view.off=Math.max(0,Math.round(s.o+(e.offsetX-s.x0)/cw))}cross={x:e.offsetX};draw()};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);pinch=0};cv.onpointerleave=()=>{if(!ptr.size){cross=null;draw()}};
+const zoom=k=>{view.n=Math.round(Math.max(25,Math.min(400,view.n*k)));draw()};cv.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY>0?1.12:.89)},{passive:false});
+function start(){gen++;for(const T of[S,...Object.values(O)])if(T)T.socks.forEach(w=>w.close());S=fresh();O={};for(const k in SRC)if(k!==src)O[k]=fresh();for(const k in errs)delete errs[k];fail("x",null);AN={sw:[],fv:[],done:[]};dirty=true;known=null;$("#price").textContent="…";SRC[src].start(gen,S);for(const k in O)SRC[k].start(gen,O[k]);loadK(gen);loadX(gen)}
+$("#src").onchange=e=>{src=e.target.value;start()};
+tools();start();setInterval(()=>{scanWalls();reanalyse();ui();draw()},1000);setInterval(()=>loadK(gen),6e4);setInterval(()=>loadX(gen),3e5);loadN();setInterval(loadN,3e5);addEventListener("resize",()=>draw());
+</script></body></html>
