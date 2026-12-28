@@ -1,0 +1,78 @@
+// Правило «снятие Франкфурта, 10:00–11:00 по Киеву, тейк 1 к 2». Перенос peresech.py, otbor.py, kas.py и ses.py
+// из /mnt/project-files/research/ger40-test без изменений: сверка сделок в /mnt/project-files/recorder/ger/verify.txt.
+// Бары: { m: минута по часам Берлина (стенное время от 1970), o, h, l, c, w: длина бара в минутах }
+export const RULE = { win: 600, tol: .1, buf: 3, k: 2, cost: 2 };
+const lb = (a, x) => { let i = 0, j = a.length; while (i < j) { const m = i + j >> 1; a[m].m < x ? i = m + 1 : j = m; } return i; };
+const mx = (a, i, j) => { let v = -Infinity; for (; i < j; i++) if (a[i].h > v) v = a[i].h; return v; }, mn = (a, i, j) => { let v = Infinity; for (; i < j; i++) if (a[i].l < v) v = a[i].l; return v; };
+const cov = (a, i, j) => { let v = 0; for (; i < j; i++) v += a[i].w || 1; return v; };
+// свечи старшего таймфрейма: s и e это номера первого и следующего за последним минутных баров
+export function agg(a, m, from = 0) {
+  const o = []; let x = null;
+  for (let i = from; i < a.length; i++) { const b = a[i], k = Math.floor(b.m / m); if (!x || x.k !== k) { x = { k, s: i, h: b.h, l: b.l }; o.push(x); } x.e = i + 1; x.h = Math.max(x.h, b.h); x.l = Math.min(x.l, b.l); x.c = b.c; }
+  return o;
+}
+// снятие или касание края Франкфурта, затем закрытие обратно либо слом фрактала 1+1. Первый сигнал дня
+export function signal(a, d, B5) {
+  const D = d * 1440, A = lb(a, D + 480), b = lb(a, D + 540), c = lb(a, D + RULE.win), N = a.length;
+  if (b - A < 48) return null;
+  const hi = mx(a, A, b), lo = mn(a, A, b), z = RULE.tol * (hi - lo), W = 24, at = (x) => { let i = 0; while (i < B5.length && B5[i].s < x) i++; return i; };
+  const qf = at(A), q0 = at(b), qe = at(c); let best = null;
+  for (const s of [1, -1]) {
+    const hh = (q) => s > 0 ? B5[q].h : -B5[q].l, ll = (q) => s > 0 ? B5[q].l : -B5[q].h, cc = (q) => s * B5[q].c, lv = s > 0 ? hi : -lo;
+    let X = null, fl = NaN, t0 = 0;
+    for (let q = qf + 3; q < Math.min(qe + W + 2, B5.length); q++) {
+      if (Math.floor(a[B5[q].s].m / 1440) !== d) break;
+      if (q >= q0) {
+        if (X === null) { if (q >= qe) break; if (hh(q) >= lv - z) { X = hh(q); t0 = q; } } else if (hh(q) > X) { X = hh(q); t0 = q; } else if (q - t0 > W) X = null;
+        if (X !== null) {
+          const back = X > lv && cc(q) < lv, br = cc(q) < fl && cc(q - 1) >= fl;
+          if (back || br) { const e = B5[q].e; if (e < N && a[e].m - a[e - 1].m <= 5 && (!best || e < best.i)) best = { i: e, side: -s, X: s * Math.max(X, lv), how: back ? "возврат" : "слом" }; break; }
+        }
+      }
+      const m = q - 1; if (ll(m) < ll(m - 1) && ll(m) < ll(m + 1)) fl = ll(m);
+    }
+  }
+  return best && a[best.i].m - D <= RULE.win ? { ...best, hi, lo } : null;
+}
+// рядом с местом снятия есть FVG H1/H4 или важный уровень
+export function near(a, d, S) {
+  const D = d * 1440, A = lb(a, D + 480), b = lb(a, D + 540), w = S.hi - S.lo, e = S.side > 0 ? S.lo : S.hi, x = S.side > 0 ? mn(a, b, S.i) : mx(a, b, S.i), z0 = Math.min(e, x) - .1 * w, z1 = Math.max(e, x) + .1 * w;
+  const days = []; for (let i = 0; i < a.length;) { const q = Math.floor(a[i].m / 1440); let j = lb(a, (q + 1) * 1440); if (j <= i) j = i + 1; if (cov(a, i, j) >= 300) days.push({ d: q, s: i, e: j, w: Math.floor((q + 3) / 7) }); i = j; }
+  let k = days.findIndex((q) => q.d >= d); if (k < 0) k = days.length; const v = {}, cur = Math.floor((d + 3) / 7);
+  if (k) { const p = days[k - 1]; v.PDH = mx(a, p.s, p.e); v.PDL = mn(a, p.s, p.e); }
+  const P = days.filter((q) => q.w === cur - 1); if (P.length) { v.PWH = Math.max(...P.map((q) => mx(a, q.s, q.e))); v.PWL = Math.min(...P.map((q) => mn(a, q.s, q.e))); }
+  const n0 = lb(a, D), night = cov(a, n0, A) >= 240; if (night) { v.AH = mx(a, n0, A); v.AL = mn(a, n0, A); v.DO = a[n0].o; }
+  const f = days.find((q) => q.w === cur) || { s: n0, d }; if (f.d !== d || night) v.WO = a[f.s].o;
+  const names = Object.keys(v).filter((n) => v[n] >= z0 && v[n] <= z1), t = D + 540, since = days.length ? days[Math.max(0, k - 20)].d * 1440 : 0, g = [];
+  for (const m of [60, 240]) {
+    const B = agg(a, m);
+    for (let q = 2; q < B.length; q++) {
+      const rdy = (B[q].k + 1) * m; if (rdy > t) break; if (rdy < since) continue;
+      const l = S.side > 0 ? B[q - 2].h : B[q].h, h = S.side > 0 ? B[q].l : B[q - 2].l;
+      if (!(h > l) || h - l < .1 * w || l > z1 || h < z0) continue;
+      let ok = true; for (let i = B[q].e; i < a.length && a[i].m < t; i++) if (S.side > 0 ? a[i].l <= l : a[i].h >= h) { ok = false; break; }
+      if (ok) g.push({ tf: m === 60 ? "1ч" : "4ч", lo: l, hi: h });
+    }
+  }
+  return { names, fvg: g };
+}
+// средний размах 288 последних закрытых свечей M5: стоп не меньше его половины
+export function unit(B5, i) { const z = B5.filter((x) => x.e <= i).slice(-288); return z.length < 288 ? NaN : z.reduce((s, x) => s + x.h - x.l, 0) / 288; }
+export function finish(a, t) {
+  const st = t.entry - t.side * t.risk, tp = t.entry + t.side * t.risk * RULE.k, i0 = lb(a, t.m), end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); let j = i0;
+  const net = (g) => g - RULE.cost / t.risk;
+  for (; j < a.length && a[j].m < end; j++) {
+    const b = a[j];
+    if (t.side > 0 ? b.l <= st : b.h >= st) { const x = j > i0 ? (t.side > 0 ? Math.min(st, b.o) : Math.max(st, b.o)) : st; return { r: net(t.side * (x - t.entry) / t.risk), why: "стоп", m: b.m, price: x }; }
+    if (t.side > 0 ? b.h >= tp : b.l <= tp) return { r: net(RULE.k), why: "тейк", m: b.m, price: tp };
+  }
+  if (j < a.length || t.over) { const b = a[Math.max(j - 1, i0)]; return { r: net(t.side * (b.c - t.entry) / t.risk), why: "сутки", m: b.m, price: b.c }; }
+  return null;
+}
+// сделка дня d или null; skip: почему сигнал не стал сделкой
+export function trade(a, d) {
+  const B5 = agg(a, 5, lb(a, d * 1440 - 14 * 1440)), S = signal(a, d, B5); if (!S) return null;
+  const F = near(a, d, S), entry = a[S.i].o, u = unit(B5, S.i), room = S.side * (entry - S.X) + RULE.buf, t = { m: a[S.i].m, side: S.side, entry, X: S.X, how: S.how, risk: Math.max(room, .5 * u), names: F.names, fvg: F.fvg, hi: S.hi, lo: S.lo };
+  if (!(u > 0) || room <= 0) t.skip = "нет места для стопа"; else if (!F.names.length && !F.fvg.length) t.skip = "рядом нет FVG и важного уровня";
+  return t;
+}
