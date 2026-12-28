@@ -1,8 +1,8 @@
 // Виртуальные сделки по GER40: снятие Франкфурта 10:00–11:00 по Киеву, тейк 1 к 2. Реальных денег, биржи и счёта нет.
 // Два правила по ценам фьючерса DAX с Eurex (задержка 15 минут): ex берёт первый сигнал дня, exw ждёт весь час первый сигнал,
-// прошедший отбор. Справочно live: первый сигнал по живой цене терминала.
+// прошедший отбор. Третье правило amd: часовая АМД, вход в 11:00, тейк 1 к 3, те же цены биржи. Справочно live: первый сигнал по живой цене терминала.
 // Запуск раз в минуту. Правило в gerrule.js, минутные цены пишет ger.ts. Сделка дня записывается один раз и больше не меняется.
-import { finish, trade, tradeWait } from "./gerrule.js";
+import { AMD, finish, trade, tradeAmd, tradeWait } from "./gerrule.js";
 import { exBars } from "./gerex.js";
 const U = Deno.env.get("SUPABASE_URL")! + "/rest/v1/", KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, M = 6e4;
 const START = Date.parse("2026-12-28T14:00:00Z"); // более ранние дни в счёт не идут
@@ -19,12 +19,12 @@ const ber = (t: number) => Math.floor(t / M) + off(t), utc = (m: number) => { fo
 // строки цен: до 24.11.2026 часовые, до 22.12.2026 пятиминутные, дальше минутные
 const H1 = Date.parse("2026-11-24T00:00:00Z"), H5 = Date.parse("2026-12-22T00:00:00Z");
 const bars = async (from: number) => ((await db("rpc/ger_raw", "POST", { since: iso(from) })) as number[][]).map(([t, o, h, l, c]) => { t *= 1e3; return { m: ber(t), t, o, h, l, c, w: t < H1 ? 60 : t < H5 ? 5 : 1 }; });
-const exch = async () => { // последние 35 дней: до 28.12.2026 индекс, дальше биржа
-  const s = { since: iso(Date.now() - 35 * 864e5) }, [f, i] = await Promise.all([db("rpc/ger_exraw", "POST", s), db("rpc/ger_raw", "POST", s)]);
+const exch = async (n = 35) => { // последние n дней: до 28.12.2026 индекс, дальше биржа
+  const s = { since: iso(Date.now() - n * 864e5) }, [f, i] = await Promise.all([db("rpc/ger_exraw", "POST", s), db("rpc/ger_raw", "POST", s)]);
   return exBars(f, i, ber, (t: number) => t < H1 ? 60 : t < H5 ? 5 : 1).bars;
 };
 const row = (t: Any, a: Any[], d: number, now: number) => {
-  const X = t.side > 0 ? "l" : "h", xb = a.filter((b: Any) => b.m >= d * 1440 + 480 && b.m < t.m).reduce((p: Any, b: Any) => (t.side > 0 ? b[X] < p[X] : b[X] > p[X]) ? b : p);
+  const X = t.side > 0 ? "l" : "h", xb = !t.side ? { m: t.m, h: t.entry } : a.filter((b: Any) => b.m >= d * 1440 + 480 && b.m < t.m).reduce((p: Any, b: Any) => (t.side > 0 ? b[X] < p[X] : b[X] > p[X]) ? b : p);
   return { ts: iso(utc(t.m)), at: iso(now), side: t.side, entry: +t.entry.toFixed(1), risk: t.skip ? null : +t.risk.toFixed(1), how: t.how, near: [...t.names, ...new Set(t.fvg.map((g: Any) => "FVG " + g.tf))], fr: [t.lo, t.hi].map((x) => +x.toFixed(1)), xm: iso(utc(xb.m)), x: +(+xb[X]).toFixed(1), skip: t.skip || null };
 };
 const save = (o: Any) => db("ger_trade?on_conflict=day,src", "POST", o, "resolution=ignore-duplicates,return=minimal");
@@ -55,11 +55,16 @@ Deno.serve(async () => {
         if (t && (!t.none || full)) { await save({ day, src: "exw", ...row(t, a, d, now) }); out.exw = t.skip || "сделка"; }
       }
     }
-    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=12");
+    // АМД решается по свече 10:00–11:00 Киева; день без сделки тоже пишется, с причиной. 50 дней нужны для обычной ширины накопления
+    if (can && T >= 616 && T <= 780 && !has.includes("amd")) {
+      const a = await exch(50);
+      if (a.length && a[a.length - 1].m > d * 1440 + 601) { const t: Any = tradeAmd(a, d); if (t) { await save({ day, src: "amd", ...row(t, a, d, now) }); out.amd = t.skip || "сделка"; } }
+    }
+    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=16");
     const EX = O.some((x: Any) => x.src !== "live" && !x.res) ? await exch() : [];
     for (const x of O) {
       const ex = x.src !== "live";
-      const t = { m: ber(Date.parse(x.ts)), side: x.side, entry: x.entry, risk: x.risk, over: false }, up: Any = {};
+      const t = { m: ber(Date.parse(x.ts)), side: x.side, entry: x.entry, risk: x.risk, k: x.src === "amd" ? AMD.k : undefined, over: false }, up: Any = {};
       let res = x.res;
       if (!res) {
         const end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); t.over = nm >= end + (ex ? 45 : 3);

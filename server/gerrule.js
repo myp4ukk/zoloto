@@ -80,12 +80,12 @@ export function near(a, d, S) {
 // средний размах 288 последних закрытых свечей M5: стоп не меньше его половины
 export function unit(B5, i) { const z = B5.filter((x) => x.e <= i).slice(-288); return z.length < 288 ? NaN : z.reduce((s, x) => s + x.h - x.l, 0) / 288; }
 export function finish(a, t) {
-  const st = t.entry - t.side * t.risk, tp = t.entry + t.side * t.risk * RULE.k, i0 = lb(a, t.m), end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); let j = i0;
+  const st = t.entry - t.side * t.risk, k = t.k || RULE.k, tp = t.entry + t.side * t.risk * k, i0 = lb(a, t.m), end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); let j = i0;
   const net = (g) => g - RULE.cost / t.risk;
   for (; j < a.length && a[j].m < end; j++) {
     const b = a[j];
     if (t.side > 0 ? b.l <= st : b.h >= st) { const x = j > i0 ? (t.side > 0 ? Math.min(st, b.o) : Math.max(st, b.o)) : st; return { r: net(t.side * (x - t.entry) / t.risk), why: "стоп", m: b.m, price: x }; }
-    if (t.side > 0 ? b.h >= tp : b.l <= tp) return { r: net(RULE.k), why: "тейк", m: b.m, price: tp };
+    if (t.side > 0 ? b.h >= tp : b.l <= tp) return { r: net(k), why: "тейк", m: b.m, price: tp };
   }
   if (j < a.length || t.over) { const b = a[Math.max(j - 1, i0)]; return { r: net(t.side * (b.c - t.entry) / t.risk), why: "сутки", m: b.m, price: b.c }; }
   return null;
@@ -104,4 +104,24 @@ export function tradeWait(a, d) {
   const B5 = m5(a, d); let last = null;
   for (const S of signals(a, d, B5)) { const t = make(a, d, B5, S); if (t.ok) return t; last = t; }
   return last && { ...last, none: true, skip: "за час подходящего входа не было" };
+}
+// Часовая АМД, тейк 1 к 3 (перенос amd.py и do1115.py без изменений). Накопление: 8 часовых свечей 02:00–10:00 по Киеву,
+// ширина не больше 0,75 обычной. Манипуляция: свеча 10:00–11:00 выходит за одну сторону и закрывается обратно, вход сразу в 11:00.
+export const AMD = { nb: 8, narrow: .75, look: 460, min: 115, k: 3 };
+export function tradeAmd(a, d) {
+  const D = d * 1440, H = agg(a, 60), h0 = (D + 540) / 60, q = H.findIndex((x) => x.k === h0), nb = AMD.nb;
+  if (q < nb || H[q].e >= a.length) return null;
+  const w = H.map((_, i) => { if (i < nb - 1 || H[i].k - H[i - nb + 1].k !== nb - 1) return NaN; const z = H.slice(i - nb + 1, i + 1); return Math.max(...z.map((x) => x.h)) - Math.min(...z.map((x) => x.l)); });
+  const k = q - 1, i = H[q].e, b = H[q], z = H.slice(q - nb, q), hi = Math.max(...z.map((x) => x.h)), lo = Math.min(...z.map((x) => x.l));
+  const t = { m: a[i].m, side: 0, entry: a[i].o, how: "АМД", risk: 0, k: AMD.k, names: [], fvg: [], hi, lo }, no = (skip) => ({ ...t, skip });
+  if (!(w[k] >= 0) || h0 - H[k].k !== 1 || a[i].m - a[i - 1].m > 5 || a[i].m - D > 615) return no("не хватает цен");
+  const v = w.slice(Math.max(0, k - AMD.look + 1), k + 1).filter((x) => x === x).sort((x, y) => x - y), n = v.length;
+  if (n < AMD.min) return no("не хватает цен");
+  if (!(w[k] <= AMD.narrow * (v[(n - 1) >> 1] + v[n >> 1]) / 2)) return no("ночью не было узкого накопления");
+  const up = b.h > hi, dn = b.l < lo;
+  if (up && dn) return no("цена вышла в обе стороны"); if (!up && !dn) return no("цена не вышла из накопления");
+  t.side = up ? -1 : 1; t.X = up ? b.h : b.l;
+  if ((up ? b.h - hi : lo - b.l) > w[k]) return no("цена ушла слишком далеко"); if (b.c < lo || b.c > hi) return no("свеча не закрылась обратно");
+  const u = unit(m5(a, d), i), room = t.side * (t.entry - t.X) + RULE.buf; t.risk = Math.max(room, .5 * u);
+  return u > 0 && room > 0 ? t : no("нет места для стопа");
 }
