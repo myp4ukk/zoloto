@@ -35,3 +35,6 @@ revoke all on public.news_ger40 from anon, authenticated;
 grant select on public.news_ger40 to anon;
 create policy "terminal reads ger40 news" on public.news_ger40 for select to anon using (true);
 -- ger_flow(): объём по ценам и крупные сделки за последние торговые сутки, код в миграции ger_flow
+-- второе правило «Ждать весь час»
+alter table public.ger_trade drop constraint if exists ger_trade_src_check;
+alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw'));
