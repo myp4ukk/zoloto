@@ -46,6 +46,7 @@ async function prices(st: Any, now: number) {
   st.px = f(r.c); st.pxT = r.t;
   return rows.length;
 }
+// только сделки из общего стакана: договорные блоки (не CLOB) идут по посторонней цене и портят дельту и свечи
 async function minute(t: number): Promise<Any[] | null | false> {
   const r = await fetch(X + iso(t).slice(0, 16).replace(":", "_") + ".json.gz", { signal: AbortSignal.timeout(9000) });
   if (r.status === 404) { await r.body?.cancel(); return null; }
@@ -53,10 +54,11 @@ async function minute(t: number): Promise<Any[] | null | false> {
   if (!r.ok) throw new Error("Eurex HTTP " + r.status);
   const b = new Uint8Array(await r.arrayBuffer());
   const s = b[0] === 31 && b[1] === 139 ? await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).text() : new TextDecoder().decode(b), o: Any[] = [];
-  for (const l of s.split("\n")) { if (!l.includes("DE000F0RRDX7") && !l.includes("DE000F0RRD18") && !l.includes("DE000F3WV5T7")) continue; const x = JSON.parse(l); if (x.price > 0 && x.quantity > 0) o.push({ i: x.instrumentIdentificationCode, t: x.tradingDateAndTime, p: +x.price, q: +x.quantity, w: W[x.instrumentIdentificationCode] }); }
+  for (const l of s.split("\n")) { if (!l.includes("DE000F0RRDX7") && !l.includes("DE000F0RRD18") && !l.includes("DE000F3WV5T7")) continue; const x = JSON.parse(l); if (x.price > 0 && x.quantity > 0 && x.tradingSystem === "CLOB") o.push({ i: x.instrumentIdentificationCode, t: x.tradingDateAndTime, p: +x.price, q: +x.quantity, w: W[x.instrumentIdentificationCode] }); }
   return o.sort((a, c) => a.t < c.t ? -1 : a.t > c.t ? 1 : 0);
 }
 async function volumes(st: Any, now: number) {
+  if (st.ver !== 2) { st.ver = 2; st.volT = 0; st.tick = {}; } // 28.12.2026: перечитать день без блоков и со свечами
   let t = st.volT ? st.volT + M : Date.parse("2026-12-28T00:00:00Z"); const T: number[] = [];
   while (T.length < FILES && t < now - 15 * M) { T.push(t); t += M; }
   // по одному файлу: на параллельные запросы Eurex отвечает 429. Не успели за 35 секунд, остальное возьмёт следующий запуск
@@ -76,7 +78,7 @@ async function volumes(st: Any, now: number) {
       if (q >= 3) big.push([Date.parse(z[0].t), +(pq / q).toFixed(1), +q.toFixed(1), d]);
       i = j;
     }
-    if (v) rows.push({ t: iso(T[k]), v: +v.toFixed(2), b: +b.toFixed(2), n: a.length, lv, big });
+    if (v) rows.push({ t: iso(T[k]), o: a[0].p, h: Math.max(...a.map((x: Any) => x.p)), l: Math.min(...a.map((x: Any) => x.p)), c: a[a.length - 1].p, v: +v.toFixed(2), b: +b.toFixed(2), n: a.length, lv, big });
     st.volT = T[k];
   }
   st.tick = last;

@@ -1,6 +1,8 @@
 // Виртуальные сделки по GER40: снятие Франкфурта 10:00–11:00 по Киеву, тейк 1 к 2. Реальных денег, биржи и счёта нет.
+// Два счёта: ex по ценам фьючерса DAX с Eurex (главный, задержка 15 минут) и live по живой цене терминала.
 // Запуск раз в минуту. Правило в gerrule.js, минутные цены пишет ger.ts. Сделка дня записывается один раз и больше не меняется.
 import { finish, trade } from "./gerrule.js";
+import { exBars } from "./gerex.js";
 const U = Deno.env.get("SUPABASE_URL")! + "/rest/v1/", KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, M = 6e4;
 const START = Date.parse("2026-12-28T14:00:00Z"); // более ранние дни в счёт не идут
 const TOL = 10; // пунктов: на столько минутная цена терминала может обычно расходиться с фьючерсом
@@ -16,6 +18,15 @@ const ber = (t: number) => Math.floor(t / M) + off(t), utc = (m: number) => { fo
 // строки цен: до 24.11.2026 часовые, до 22.12.2026 пятиминутные, дальше минутные
 const H1 = Date.parse("2026-11-24T00:00:00Z"), H5 = Date.parse("2026-12-22T00:00:00Z");
 const bars = async (from: number) => ((await db("rpc/ger_raw", "POST", { since: iso(from) })) as number[][]).map(([t, o, h, l, c]) => { t *= 1e3; return { m: ber(t), t, o, h, l, c, w: t < H1 ? 60 : t < H5 ? 5 : 1 }; });
+const exch = async () => { // последние 35 дней: до 28.12.2026 индекс, дальше биржа
+  const s = { since: iso(Date.now() - 35 * 864e5) }, [f, i] = await Promise.all([db("rpc/ger_exraw", "POST", s), db("rpc/ger_raw", "POST", s)]);
+  return exBars(f, i, ber, (t: number) => t < H1 ? 60 : t < H5 ? 5 : 1).bars;
+};
+const row = (t: Any, a: Any[], d: number, now: number) => {
+  const X = t.side > 0 ? "l" : "h", xb = a.filter((b: Any) => b.m >= d * 1440 + 480 && b.m < t.m).reduce((p: Any, b: Any) => (t.side > 0 ? b[X] < p[X] : b[X] > p[X]) ? b : p);
+  return { ts: iso(utc(t.m)), at: iso(now), side: t.side, entry: +t.entry.toFixed(1), risk: t.skip ? null : +t.risk.toFixed(1), how: t.how, near: [...t.names, ...new Set(t.fvg.map((g: Any) => "FVG " + g.tf))], fr: [t.lo, t.hi].map((x) => +x.toFixed(1)), xm: iso(utc(xb.m)), x: +(+xb[X]).toFixed(1), skip: t.skip || null };
+};
+const save = (o: Any) => db("ger_trade?on_conflict=day,src", "POST", o, "resolution=ignore-duplicates,return=minimal");
 const med = (a: number[]) => [...a].sort((x, y) => x - y)[a.length >> 1];
 // был ли этот прокол на бирже: крайняя цена фьючерсов за минуту и соседние две, минус обычная разница с индексом. null: данных ещё нет
 async function onExchange(m: number, up: boolean, price: number, now: number): Promise<boolean | null> {
@@ -29,29 +40,34 @@ Deno.serve(async () => {
   const now = Date.now(), nm = ber(now), d = Math.floor(nm / 1440), T = nm - d * 1440, day = new Date(d * 864e5).toISOString().slice(0, 10), out: Any = { day, T };
   try {
     // сигнал возможен с 09:05 до 10:00 по Берлину; ещё 20 минут запас на догрузку цен
-    if (T >= 546 && T <= 620 && utc(d * 1440 + 540) >= START && !(await db(`ger_trade?select=day&day=eq.${day}`)).length) {
+    const can = utc(d * 1440 + 540) >= START, has = can && T >= 546 && T <= 780 ? (await db(`ger_trade?select=src&day=eq.${day}`)).map((x: Any) => x.src) : [];
+    if (can && T >= 546 && T <= 620 && !has.includes("live")) {
       const a = await bars(now - 35 * 864e5), t = trade(a, d);
-      if (t) {
-        const X = t.side > 0 ? "l" : "h", xb = a.filter((b: Any) => b.m >= d * 1440 + 480 && b.m < t.m).reduce((p: Any, b: Any) => (t.side > 0 ? b[X] < p[X] : b[X] > p[X]) ? b : p);
-        await db("ger_trade?on_conflict=day", "POST", { day, ts: iso(utc(t.m)), at: iso(now), side: t.side, entry: +t.entry.toFixed(1), risk: t.skip ? null : +t.risk.toFixed(1), how: t.how, near: [...t.names, ...new Set(t.fvg.map((g: Any) => "FVG " + g.tf))], fr: [t.lo, t.hi], xm: iso(xb.t), x: +(+xb[X]).toFixed(1), skip: t.skip || null }, "resolution=ignore-duplicates,return=minimal");
-        out.signal = t.skip || "сделка";
-      }
+      if (t) { await save({ day, src: "live", ...row(t, a, d, now) }); out.live = t.skip || "сделка"; }
     }
-    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=5");
+    // биржа отдаёт сделки через 15 минут, поэтому тот же сигнал ищется позже, с запасом до 13:00 по Берлину
+    if (can && T >= 560 && T <= 780 && !has.includes("ex")) {
+      const a = await exch(), t = a.length ? trade(a, d) : null;
+      if (t) { await save({ day, src: "ex", ...row(t, a, d, now) }); out.ex = t.skip || "сделка"; }
+    }
+    const O = await db("ger_trade?select=*&skip=is.null&or=(res.is.null,chk.is.null,chk->>done.is.null)&order=day.desc&limit=8");
+    const EX = O.some((x: Any) => x.src === "ex" && !x.res) ? await exch() : [];
     for (const x of O) {
+      const ex = x.src === "ex";
       const t = { m: ber(Date.parse(x.ts)), side: x.side, entry: x.entry, risk: x.risk, over: false }, up: Any = {};
       let res = x.res;
       if (!res) {
-        const end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); t.over = nm >= end + 3;
-        const a = await bars(Date.parse(x.ts)), r = a.length ? finish(a, t) : null;
+        const end = t.m + 1440 + ((Math.floor(t.m / 1440) + 3) % 7 === 4 ? 2880 : 0); t.over = nm >= end + (ex ? 45 : 3);
+        const a = ex ? EX.filter((b: Any) => b.m >= t.m) : await bars(Date.parse(x.ts)), r = a.length ? finish(a, t) : null;
         if (r) up.res = res = { r: +r.r.toFixed(3), why: r.why, t: iso(utc(r.m)), price: +r.price.toFixed(1) };
       }
       const c = { ...(x.chk || {}) };
+      if (ex) { if (res) up.chk = { done: true }; if (Object.keys(up).length) await db(`ger_trade?day=eq.${x.day}&src=eq.ex`, "PATCH", up); continue; }
       if (c.x == null) { const v = await onExchange(ber(Date.parse(x.xm)), x.side < 0, x.x, now); if (v !== null) c.x = v; }
       if (res && res.why !== "сутки" && c.out == null) { const v = await onExchange(ber(Date.parse(res.t)), (res.why === "тейк") === (x.side > 0), res.price, now); if (v !== null) c.out = v; }
       if (res && (c.x != null && (c.out != null || res.why === "сутки") || now - Date.parse(res.t) > 6 * 36e5)) c.done = true;
       if (JSON.stringify(c) !== JSON.stringify(x.chk || {})) up.chk = c;
-      if (Object.keys(up).length) await db(`ger_trade?day=eq.${x.day}`, "PATCH", up);
+      if (Object.keys(up).length) await db(`ger_trade?day=eq.${x.day}&src=eq.live`, "PATCH", up);
     }
     await db("ger_trade_state?on_conflict=id", "POST", { id: 1, at: iso(now) }, "resolution=merge-duplicates,return=minimal");
     return Response.json({ ...out, open: O.length });
