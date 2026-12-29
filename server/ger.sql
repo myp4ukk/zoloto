@@ -61,3 +61,5 @@ alter table public.ger_trade add constraint ger_trade_src_check check (src in ('
 -- Функция public.ger_vzones(), миграция ger_vol_zones.
 
 -- ger_top(t0,t1): 20 пунктов с наибольшим объёмом фьючерса за окно; ger_shelf(): то же за последние закрытые полчаса. Только показ, миграции ger_top и ger_shelf_30m.
+
+-- 29.12: ger_shelf() отдаёт и hist: все закрытые полчаса с 9:00, чтобы подсказка от полок считалась по порядку. Правила и счета её не используют
