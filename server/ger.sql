@@ -56,3 +56,6 @@ revoke all on public.ger_xh, public.ger_zone24, public.ger_sig24 from anon, auth
 grant select on public.ger_sig24 to anon; create policy "terminal reads hints" on public.ger_sig24 for select to anon using (true);
 alter table public.ger_trade drop constraint if exists ger_trade_src_check;
 alter table public.ger_trade add constraint ger_trade_src_check check (src in ('live','ex','exw','amd','vz','vz2','z24','p1','p2'));
+
+-- Свежие зоны объёма для показа на графике (фьючерс DAX): d24 за сутки, day с 9:00 по Киеву. Правила их не используют.
+-- Функция public.ger_vzones(), миграция ger_vol_zones.
