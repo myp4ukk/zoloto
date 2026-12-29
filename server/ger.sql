@@ -63,3 +63,21 @@ alter table public.ger_trade add constraint ger_trade_src_check check (src in ('
 -- ger_top(t0,t1): 20 пунктов с наибольшим объёмом фьючерса за окно; ger_shelf(): то же за последние закрытые полчаса. Только показ, миграции ger_top и ger_shelf_30m.
 
 -- 29.12: ger_shelf() отдаёт и hist: все закрытые полчаса с 9:00, чтобы подсказка от полок считалась по порядку. Правила и счета её не используют
+
+-- наблюдение за полками в реальном времени (gershelf.ts). В счёт не входит
+create table public.ger_shelf_log (t timestamptz not null, k text not null check (k in ('24','30','day')), day date not null, lo double precision, hi double precision, q double precision, v double precision, primary key (t, k));
+create table public.ger_shelf_ev (day date not null, k text not null, ctl smallint not null, t timestamptz not null, n smallint not null, side smallint not null, lo double precision not null, hi double precision not null, fr boolean not null, ok smallint, res text, tr jsonb, primary key (day, k, ctl, t));
+create index on public.ger_shelf_log (day);
+alter table public.ger_shelf_log enable row level security;
+alter table public.ger_shelf_ev enable row level security;
+revoke all on public.ger_shelf_log, public.ger_shelf_ev from anon, authenticated;
+grant all on public.ger_shelf_log, public.ger_shelf_ev to service_role;
+-- итог для сайта: s=false настоящие полки, s=true сдвинутые. Счёт с 30.12.2026
+create function public.ger_shelf_sum() returns jsonb language sql stable security definer set search_path = '' as $$
+select coalesce(jsonb_agg(jsonb_build_object('k', x.k, 's', x.s, 'n', x.n, 'dec', x.dec, 'ok', x.ok, 'tn', x.tn, 'tw', x.tw, 'tr', x.tr, 'on', x.on2, 'or', x.or2, 'days', x.days)), '[]') from (
+ select k, ctl > 0 s, count(*) n, count(*) filter (where ok in (0,1)) dec, count(*) filter (where ok = 1) ok, count(distinct day) days,
+  count(*) filter (where tr->>'net' is not null) tn, count(*) filter (where (tr->>'net')::float8 > 0) tw, round(coalesce(sum((tr->>'net')::float8), 0)::numeric, 2) tr,
+  count(*) filter (where tr->>'neto' is not null) on2, round(coalesce(sum((tr->>'neto')::float8), 0)::numeric, 2) or2
+ from public.ger_shelf_ev where day >= '2026-12-30' group by 1, 2) x $$;
+revoke execute on function public.ger_shelf_sum() from public;
+grant execute on function public.ger_shelf_sum() to anon, authenticated, service_role;
