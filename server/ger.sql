@@ -59,3 +59,5 @@ alter table public.ger_trade add constraint ger_trade_src_check check (src in ('
 
 -- Свежие зоны объёма для показа на графике (фьючерс DAX): d24 за сутки, day с 9:00 по Киеву. Правила их не используют.
 -- Функция public.ger_vzones(), миграция ger_vol_zones.
+
+-- ger_top(t0,t1): 20 пунктов с наибольшим объёмом фьючерса за окно; ger_shelf(): то же за последние закрытые полчаса. Только показ, миграции ger_top и ger_shelf_30m.
